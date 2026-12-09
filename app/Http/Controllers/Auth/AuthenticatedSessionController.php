@@ -29,7 +29,7 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if (! $request->user()->is_active) {
+        if (! $request->user()->is_active || ! $request->user()->isAdmin()) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

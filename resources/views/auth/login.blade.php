@@ -13,7 +13,7 @@
     </a>
     <p class="eyebrow">PORTAL STAF</p>
     <h1>Selamat datang kembali</h1>
-    <p class="muted">Masuk dengan akun staf pribadi Anda untuk mengelola invoice NKM.</p>
+    <p class="muted">Masuk menggunakan akun Admin untuk mengelola invoice NKM.</p>
     @if (session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
     @if ($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
     <form method="POST" action="{{ route('login.store') }}" class="stack-form">

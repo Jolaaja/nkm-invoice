@@ -19,7 +19,6 @@
         <a href="{{ route('invoices.index') }}">Invoice</a>
         <a href="{{ route('customers.index') }}">Pelanggan</a>
         @if (auth()->user()->isAdmin())
-            <a href="{{ route('admin.users.index') }}">Akun staf</a>
             <a href="{{ route('admin.company.edit') }}">Profil perusahaan</a>
             <a href="{{ route('admin.change-requests.index') }}">Persetujuan</a>
         @endif

@@ -21,7 +21,7 @@ class PasswordResetLinkController extends Controller
         $validated = $request->validate(['email' => ['required', 'email']]);
         $user = User::query()->where('email', $validated['email'])->first();
 
-        if ($user?->is_active) {
+        if ($user?->is_active && $user->isAdmin()) {
             Password::sendResetLink(['email' => $validated['email']]);
         }
 

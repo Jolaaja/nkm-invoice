@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Admin\CompanyProfileController;
 use App\Http\Controllers\Admin\InvoiceChangeReviewController;
-use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -11,7 +10,6 @@ use App\Http\Controllers\InvoiceChangeRequestController;
 use App\Http\Controllers\InvoiceController;
 use App\Models\Invoice;
 use App\Models\InvoiceChangeRequest;
-use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -24,21 +22,18 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:6,1')->name('password.update');
 });
 
-Route::middleware(['auth', 'active'])->group(function (): void {
-    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware(['auth', 'active'])
+    ->name('logout');
 
+Route::middleware(['auth', 'active', 'admin'])->group(function (): void {
     Route::get('/', function () {
-        $user = request()->user();
-        $invoices = Invoice::query()
-            ->when(! $user->isAdmin(), fn ($query) => $query->where('created_by', $user->id));
+        $invoices = Invoice::query();
 
         return view('dashboard', [
             'draftCount' => (clone $invoices)->where('status', 'draft')->count(),
             'issuedCount' => (clone $invoices)->whereIn('status', ['issued', 'correction_pending', 'cancellation_pending'])->count(),
-            'pendingRequestCount' => $user->isAdmin()
-                ? InvoiceChangeRequest::query()->where('status', 'pending')->count()
-                : 0,
-            'staffCount' => $user->isAdmin() ? User::query()->where('role', 'staff')->count() : null,
+            'pendingRequestCount' => InvoiceChangeRequest::query()->where('status', 'pending')->count(),
         ]);
     })->name('dashboard');
 
@@ -53,10 +48,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
     Route::post('/invoices/{invoice}/change-requests', [InvoiceChangeRequestController::class, 'store'])->name('invoices.change-requests.store');
 
-    Route::prefix('admin')->name('admin.')->middleware('admin')->group(function (): void {
-        Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::post('/users', [UserController::class, 'store'])->name('users.store');
-        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/company', [CompanyProfileController::class, 'edit'])->name('company.edit');
         Route::put('/company', [CompanyProfileController::class, 'update'])->name('company.update');
         Route::get('/change-requests', [InvoiceChangeReviewController::class, 'index'])->name('change-requests.index');

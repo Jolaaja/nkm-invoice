@@ -16,7 +16,7 @@ class InvoiceWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function user(string $role = 'staff', array $attributes = []): User
+    private function user(string $role = 'admin', array $attributes = []): User
     {
         return User::factory()->create(['role' => $role, 'password' => 'TestPassword123!', ...$attributes]);
     }
@@ -73,7 +73,7 @@ class InvoiceWorkflowTest extends TestCase
         return $invoice->fresh();
     }
 
-    public function test_guests_cannot_view_invoice_or_pdf_and_staff_cannot_open_admin_pages(): void
+    public function test_guests_cannot_view_invoice_or_pdf(): void
     {
         $owner = $this->user();
         $customer = $this->customer($owner);
@@ -82,14 +82,13 @@ class InvoiceWorkflowTest extends TestCase
         auth()->logout();
         $this->get(route('invoices.show', $invoice))->assertRedirect(route('login'));
         $this->get(route('invoices.pdf', $invoice))->assertRedirect(route('login'));
-        $this->actingAs($this->user())->get(route('admin.users.index'))->assertForbidden();
     }
 
     public function test_inactive_accounts_cannot_log_in_and_are_logged_out_on_next_request(): void
     {
-        $staff = $this->user('staff', ['is_active' => false]);
+        $inactiveAdmin = $this->user('admin', ['is_active' => false]);
 
-        $this->post(route('login.store'), ['email' => $staff->email, 'password' => 'TestPassword123!'])
+        $this->post(route('login.store'), ['email' => $inactiveAdmin->email, 'password' => 'TestPassword123!'])
             ->assertSessionHasErrors('email');
         $this->assertGuest();
 
@@ -161,30 +160,31 @@ class InvoiceWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_staff_and_admin_pages_render_for_their_authorized_roles(): void
+    public function test_admin_pages_render_and_account_management_is_removed(): void
     {
-        $staff = $this->user();
-        $this->customer($staff);
-        $this->actingAs($staff)->get(route('invoices.create'))
+        $admin = $this->user();
+        $this->customer($admin);
+        $this->actingAs($admin)->get(route('invoices.create'))
             ->assertOk()
             ->assertSee('Rincian barang atau jasa')
             ->assertSee('PRATINJAU LANGSUNG')
             ->assertSee('preview-total')
-            ->assertSee('editor-tab-preview');
+            ->assertSee('editor-tab-preview')
+            ->assertDontSee('Akun staf');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
-        $this->actingAs($this->user('admin'))->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan')->assertSee(CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION);
-        $this->get(route('admin.users.index'))->assertOk()->assertSee('Tambahkan staf');
+        $this->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan')->assertSee(CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION);
+        $this->get('/admin/users')->assertNotFound();
         $this->get(route('admin.change-requests.index'))->assertOk()->assertSee('Tidak ada permintaan tertunda');
     }
 
     public function test_draft_is_saved_with_server_calculated_totals_and_can_be_edited(): void
     {
-        $staff = $this->user();
-        $customer = $this->customer($staff);
+        $admin = $this->user();
+        $customer = $this->customer($admin);
         $payload = $this->invoicePayload($customer, ['total' => 1, 'subtotal' => 1]);
 
-        $this->actingAs($staff)->post(route('invoices.store'), $payload)
+        $this->actingAs($admin)->post(route('invoices.store'), $payload)
             ->assertRedirect();
 
         $invoice = Invoice::query()->firstOrFail();
@@ -214,9 +214,9 @@ class InvoiceWorkflowTest extends TestCase
             'business_description' => 'Operasional Tambang | Keuangan | Logistik',
         ]);
 
-        $staff = $this->user();
-        $customer = $this->customer($staff);
-        $this->actingAs($staff);
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $this->actingAs($admin);
         $this->post(route('invoices.store'), $this->invoicePayload($customer, ['issued_at' => '2026-12-09']))->assertRedirect();
         $this->post(route('invoices.store'), $this->invoicePayload($customer, ['issued_at' => '2026-12-10']))->assertRedirect();
 
@@ -227,26 +227,23 @@ class InvoiceWorkflowTest extends TestCase
             ->assertSee('invoice-mobile-list');
     }
 
-    public function test_staff_cannot_use_another_staffs_customer_or_invoice(): void
+    public function test_admin_can_access_invoices_created_by_another_admin(): void
     {
         $owner = $this->user();
         $customer = $this->customer($owner);
         $invoice = $this->createIssuedInvoice($owner, $customer);
-        $otherStaff = $this->user();
+        $otherAdmin = $this->user();
 
-        $this->actingAs($otherStaff)
-            ->post(route('invoices.store'), $this->invoicePayload($customer))
-            ->assertNotFound();
-        $this->get(route('invoices.show', $invoice))->assertForbidden();
-        $this->get(route('invoices.pdf', $invoice))->assertForbidden();
+        $this->actingAs($otherAdmin)->get(route('invoices.show', $invoice))->assertOk();
+        $this->get(route('invoices.pdf', $invoice))->assertOk();
     }
 
     public function test_issuing_assigns_unique_sequential_numbers_and_snapshots_company_details(): void
     {
-        $staff = $this->user();
-        $customer = $this->customer($staff);
+        $admin = $this->user();
+        $customer = $this->customer($admin);
         $profile = $this->profile();
-        $this->actingAs($staff);
+        $this->actingAs($admin);
 
         foreach (['NKM/INV/0001', 'NKM/INV/0002'] as $expectedNumber) {
             $this->post(route('invoices.store'), $this->invoicePayload($customer))->assertRedirect();
@@ -271,8 +268,8 @@ class InvoiceWorkflowTest extends TestCase
         $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
 
-        $otherStaff = $this->user();
-        $this->actingAs($otherStaff)->get(route('invoices.pdf', $invoice))->assertForbidden();
+        $otherAdmin = $this->user();
+        $this->actingAs($otherAdmin)->get(route('invoices.pdf', $invoice))->assertOk();
     }
 
     public function test_correction_requires_admin_approval_and_replacement_gets_new_number(): void
@@ -348,22 +345,27 @@ class InvoiceWorkflowTest extends TestCase
         $this->assertSame('rejected', $changeRequest->fresh()->status);
     }
 
-    public function test_staff_account_can_be_created_and_disabled_by_admin(): void
+    public function test_legacy_staff_cannot_log_in_access_the_app_or_reset_password(): void
     {
         Notification::fake();
-        $admin = $this->user('admin');
+        $legacyStaff = $this->user('staff');
 
-        $this->actingAs($admin)->post(route('admin.users.store'), [
-            'name' => 'Staf Baru',
-            'email' => 'staf.baru@example.test',
-        ])->assertRedirect();
+        $this->post(route('login.store'), ['email' => $legacyStaff->email, 'password' => 'TestPassword123!'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
 
-        $staff = User::query()->where('email', 'staf.baru@example.test')->firstOrFail();
-        $this->assertSame('staff', $staff->role);
-        $this->assertTrue($staff->must_reset_password);
-        Notification::assertSentTo($staff, ResetPassword::class);
+        $this->post(route('password.email'), ['email' => $legacyStaff->email])->assertSessionHas('status');
+        Notification::assertNothingSent();
 
-        $this->put(route('admin.users.update', $staff), ['is_active' => '0'])->assertRedirect();
-        $this->assertFalse($staff->fresh()->is_active);
+        $token = Password::broker()->createToken($legacyStaff);
+        $this->post(route('password.update'), [
+            'token' => $token,
+            'email' => $legacyStaff->email,
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
+        ])->assertSessionHasErrors('email');
+
+        $this->actingAs($legacyStaff)->get(route('dashboard'))->assertForbidden();
+        $this->assertDatabaseHas('users', ['id' => $legacyStaff->id, 'role' => 'staff']);
     }
 }

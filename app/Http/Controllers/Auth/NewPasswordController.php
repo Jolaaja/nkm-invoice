@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,12 @@ class NewPasswordController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::min(12)],
         ]);
+
+        $user = User::query()->where('email', $validated['email'])->first();
+
+        if (! $user?->is_active || ! $user->isAdmin()) {
+            return back()->withErrors(['email' => 'Tautan pemulihan tidak valid atau sudah kedaluwarsa.']);
+        }
 
         $status = Password::reset($validated, function ($user, string $password): void {
             $user->forceFill([

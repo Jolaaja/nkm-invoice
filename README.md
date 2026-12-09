@@ -4,14 +4,14 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 
 ## Fitur
 
-- Login akun per staf, peran Admin/Staf, pembatasan percobaan login, penonaktifan akun, dan pemulihan kata sandi melalui email.
-- Admin mengelola akun staf dan profil penjual NKM.
-- Staf mengelola pelanggan dan invoice miliknya; Admin dapat mengakses seluruh invoice.
+- Login khusus Admin, pembatasan percobaan login, dan pemulihan kata sandi Admin melalui email.
+- Admin mengelola profil penjual NKM, pelanggan, dan seluruh invoice.
+- Akun Staf lama tidak dapat login; data akun dan invoice historis tetap disimpan.
 - Draft dapat disunting. Penerbitan membuat nomor berurutan global `NKM/INV/0001`, `NKM/INV/0002`, dan seterusnya.
 - Form draft menampilkan pratinjau invoice langsung yang mengikuti pilihan pelanggan, tanggal, rincian item, dan catatan; pada layar kecil tersedia tampilan Form/Pratinjau.
 - Invoice terbit tidak dapat diedit. Koreksi membuat draft pengganti setelah persetujuan Admin; pembatalan memerlukan persetujuan dan alasan. Aktivitas disimpan.
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
-- Unduh dan tampilan PDF hanya melalui sesi login. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
+- Unduh dan tampilan PDF hanya melalui sesi Admin. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
 - Waktu aplikasi menggunakan `Asia/Jakarta`; tampilan tanggal menggunakan format Indonesia.
 
 ## Menjalankan lokal
@@ -28,7 +28,7 @@ php artisan storage:link
 php artisan serve
 ```
 
-Buka `http://localhost:8000`. Perintah pembuatan Admin meminta nama, email, dan kata sandi interaktif; kata sandi minimal 12 karakter tanpa aturan kombinasi karakter, dan tidak ada akun bawaan. Alias kompatibel `php artisan app:create-admin` juga tersedia. Sediakan layanan SMTP untuk email pemulihan dan undangan akun staf. Konfigurasikan `MAIL_*` di `.env` sebelum menguji alur email.
+Buka `http://localhost:8000`. Perintah pembuatan Admin meminta nama, email, dan kata sandi interaktif; kata sandi minimal 12 karakter tanpa aturan kombinasi karakter, dan tidak ada akun bawaan. Alias kompatibel `php artisan app:create-admin` juga tersedia. Sediakan layanan SMTP untuk pemulihan kata sandi Admin. Konfigurasikan `MAIL_*` di `.env` sebelum menguji alur email.
 
 Periksa kualitas:
 
@@ -42,17 +42,11 @@ composer check-platform-reqs
 
 1. Masuk dengan akun Admin yang dibuat melalui perintah di atas.
 2. Buka **Profil perusahaan** dan isi nama, alamat, kontak, logo, serta informasi pembayaran.
-3. Buka **Akun staf** untuk membuat akun. Tautan penetapan kata sandi dikirim ke alamat staf; gunakan SMTP yang terkonfigurasi.
-4. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**. Persetujuan koreksi membuat draft pengganti; periksa dan terbitkan draft itu setelah perubahan diselesaikan.
-5. Atur backup database dan berkas logo sesuai bagian produksi sebelum menyimpan data riil.
-
-## Panduan Staf
-
-1. Masuk dengan akun pribadi. Jika baru dibuat, atur kata sandi melalui tautan email.
-2. Tambahkan pelanggan di **Pelanggan**, lalu pilih pelanggan saat membuat invoice.
-3. Simpan draft untuk dilanjutkan nanti. Periksa tanggal, jatuh tempo, kuantitas, harga, syarat, dan catatan.
-4. Terbitkan setelah profil perusahaan dan rincian benar. Invoice terbit mendapat nomor berurutan dan tidak dapat diubah.
-5. Unduh PDF atau buka tampilan PDF untuk mencetak. Untuk koreksi/pembatalan, kirim permintaan dengan alasan; Admin akan meninjau.
+3. Tambahkan pelanggan di **Pelanggan**, lalu pilih pelanggan saat membuat invoice.
+4. Simpan draft untuk dilanjutkan nanti. Periksa tanggal, jatuh tempo, kuantitas, harga, syarat, dan catatan.
+5. Terbitkan setelah profil perusahaan dan rincian benar. Invoice terbit mendapat nomor berurutan dan tidak dapat diubah.
+6. Unduh PDF atau buka tampilan PDF untuk mencetak. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**; persetujuan koreksi membuat draft pengganti.
+7. Atur backup database dan berkas logo sesuai bagian produksi sebelum menyimpan data riil.
 
 ## Persyaratan dan langkah produksi
 
@@ -68,4 +62,4 @@ Sebelum produksi:
 
 ## Keputusan bisnis awal
 
-Nomor berurutan tanpa reset tahunan; IDR; tanpa pajak/diskon; jatuh tempo bawaan 14 hari yang dapat diubah per invoice; staf hanya mengelola invoice sendiri dan dapat menerbitkan tanpa persetujuan; koreksi/pembatalan perlu persetujuan Admin dan alasan tercatat; PDF hanya untuk pengguna login. Invoice ini bukan Faktur Pajak/e-Faktur.
+Nomor berurutan tanpa reset tahunan; IDR; tanpa pajak/diskon; jatuh tempo bawaan 14 hari yang dapat diubah per invoice; hanya Admin yang dapat masuk dan mengelola aplikasi; koreksi/pembatalan perlu persetujuan Admin dan alasan tercatat; PDF hanya untuk Admin yang login. Invoice ini bukan Faktur Pajak/e-Faktur.
