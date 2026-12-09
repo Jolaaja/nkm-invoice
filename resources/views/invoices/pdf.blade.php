@@ -1,6 +1,7 @@
 @php
     $documentLanguage = $invoice->document_language === 'en' ? 'en' : 'id';
     $documentLabels = trans('invoice.document', [], $documentLanguage);
+    $invoiceCategory = $documentLabels['categories'][$invoice->invoice_category] ?? $documentLabels['categories']['general'];
     $formatAmount = fn (int $amount): string => $documentLanguage === 'en'
         ? 'IDR '.number_format($amount, 0, '.', ',')
         : 'Rp '.number_format($amount, 0, ',', '.');
@@ -29,7 +30,8 @@
         .business-description { color: #176247; font-size: 8pt; font-weight: bold; margin-bottom: 6px; }
         .label { color: #6b7771; display: block; font-size: 8pt; font-weight: bold; letter-spacing: .8px; margin-bottom: 6px; text-transform: uppercase; }
         .number strong { color: #176247; display: block; font-size: 14pt; margin-bottom: 8px; }
-        .bill { background: #eaf4ef; margin: 18px 0 24px; padding: 14px; page-break-inside: avoid; }
+        .category-badge { background: #eaf4ef; border-radius: 10px; color: #176247; display: inline-block; font-size: 8pt; font-weight: bold; margin: 0 0 5px auto; padding: 3px 8px; }
+        .bill { background: #f7faf8; border: 1px solid #e8eee9; border-left: 3px solid #176247; margin: 18px 0 24px; padding: 14px 16px; page-break-inside: avoid; }
         .purchase-order-reference { background: #f5f8f6; border: 1px solid #e2e9e5; margin: -10px 0 18px; padding: 8px 10px; page-break-inside: avoid; }
         table { border-collapse: collapse; width: 100%; }
         .invoice-items-table { table-layout: fixed; }
@@ -37,8 +39,11 @@
         .invoice-items-table th:nth-child(2) { width: 11%; }
         .invoice-items-table th:nth-child(3) { width: 10%; }
         .invoice-items-table th:nth-child(4), .invoice-items-table th:nth-child(5) { width: 22%; }
-        th { background: #176247; color: white; font-size: 8pt; text-align: left; }
+        th { background: #eaf4ef; color: #104c36; font-size: 8pt; letter-spacing: .4px; text-align: left; text-transform: uppercase; }
         th, td { border-bottom: 1px solid #dfe6e2; padding: 10px 8px; }
+        td { vertical-align: top; }
+        tbody tr:nth-child(even) td { background: #fbfcfb; }
+        td { vertical-align: top; }
         tr { page-break-inside: avoid; }
         .right { text-align: right; }
         .totals { margin: 16px 0 20px auto; width: 48%; }
@@ -69,7 +74,7 @@
             @if ($company['phone'])<p>{{ $company['phone'] }}</p>@endif
             @if ($company['website'])<p>{{ $company['website'] }}</p>@endif
         </div>
-        <div class="number"><span class="label">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number }}</strong><p>{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</p>@if ($invoice->due_at)<p>{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</p>@endif</div>
+        <div class="number"><span class="label">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number }}</strong><span class="category-badge">{{ $invoiceCategory }}</span><p>{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</p>@if ($invoice->due_at)<p>{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</p>@endif</div>
     </div>
     <div class="bill"><span class="label">{{ $documentLabels['billed_to'] }}</span><h2>{{ $invoice->customer_snapshot['name'] }}</h2>
         @if ($invoice->customer_snapshot['address'])<p>{!! nl2br(e($invoice->customer_snapshot['address'])) !!}</p>@endif

@@ -18,8 +18,7 @@
         <p class="sidebar-label">MENU UTAMA</p>
         <nav class="primary-nav" aria-label="Navigasi utama">
             <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">⌂</span>Beranda</a>
-            <a href="{{ route('invoices.index') }}" @if (request()->routeIs('invoices.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">▤</span>Tagihan</a>
-            <a href="{{ route('customers.index') }}" @if (request()->routeIs('customers.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">◎</span>Pelanggan</a>
+            <a href="{{ route('invoices.index') }}" @if (request()->routeIs('invoices.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">▤</span>Invoice</a>
             @if (auth()->user()->isAdmin())
                 <p class="sidebar-label sidebar-label-spaced">PENGELOLAAN</p>
                 <a href="{{ route('admin.company.edit') }}" @if (request()->routeIs('admin.company.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">▧</span>Profil perusahaan</a>
@@ -36,7 +35,7 @@
         <header class="site-header">
             <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="app-sidebar" data-sidebar-toggle><span aria-hidden="true">☰</span><span class="sr-only">Buka menu</span></button>
             <div class="topbar-title"><span>CV NADIA KARYA MANDIRI</span><strong>@yield('title', 'Beranda')</strong></div>
-            @unless (request()->routeIs('invoices.create', 'invoices.edit', 'dashboard', 'invoices.index', 'customers.index'))
+            @unless (request()->routeIs('invoices.create', 'invoices.edit', 'dashboard', 'invoices.index'))
                 <a class="button button-primary topbar-create" href="{{ route('invoices.create') }}"><span aria-hidden="true">＋</span> Buat invoice</a>
             @endunless
         </header>

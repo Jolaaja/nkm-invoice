@@ -12,6 +12,7 @@
         $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
         $documentLanguage = $invoice->document_language === 'en' ? 'en' : 'id';
         $documentLabels = trans('invoice.document', [], $documentLanguage);
+        $invoiceCategory = $documentLabels['categories'][$invoice->invoice_category] ?? $documentLabels['categories']['general'];
         $formatAmount = fn (int $amount): string => $documentLanguage === 'en'
             ? 'IDR '.number_format($amount, 0, '.', ',')
             : 'Rp '.number_format($amount, 0, ',', '.');
@@ -25,7 +26,7 @@
         $activityLabels = ['draft_created' => 'Invoice disimpan', 'draft_updated' => 'Invoice diperbarui', 'issued' => 'Invoice diterbitkan', 'payment_status_updated' => 'Status pembayaran diperbarui', 'correction_requested' => 'Permintaan koreksi dikirim', 'cancellation_requested' => 'Permintaan pembatalan dikirim', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Invoice pengganti dibuat', 'replaced' => 'Invoice digantikan'];
     @endphp
     <div class="page-heading compact-heading no-print">
-        <div><p class="eyebrow">RINCIAN TAGIHAN</p><h1>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
+        <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
         <div class="heading-actions">
             <span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span>
             @can('update', $invoice)<a class="button button-secondary" href="{{ route('invoices.edit', $invoice) }}">Lanjutkan invoice</a>@endcan
@@ -73,9 +74,9 @@
                 @if (!empty($company['phone']))<p>{{ $company['phone'] }}</p>@endif
                 @if (!empty($company['website']))<p>{{ $company['website'] }}</p>@endif
             </div>
-            <div class="invoice-number-block"><span class="eyebrow">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number ?: 'DRAFT' }}</strong><span class="muted">{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</span>@if ($invoice->due_at)<span class="muted">{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</span>@endif</div>
+            <div class="invoice-number-block"><span class="eyebrow">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number ?: 'DRAFT' }}</strong><span class="invoice-category-badge">{{ $invoiceCategory }}</span><span class="muted">{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</span>@if ($invoice->due_at)<span class="muted">{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</span>@endif</div>
         </header>
-        <section class="bill-to"><span class="eyebrow">{{ $documentLabels['billed_to'] }}</span><h3>{{ $customer['name'] ?? $invoice->customer->name }}</h3>@if (!empty($customer['address']))<p>{!! nl2br(e($customer['address'])) !!}</p>@endif @if (!empty($customer['email']))<p>{{ $customer['email'] }}</p>@endif @if (!empty($customer['phone']))<p>{{ $customer['phone'] }}</p>@endif</section>
+        <section class="bill-to"><span class="eyebrow">{{ $documentLabels['billed_to'] }}</span><h3>{{ $customer['name'] ?? $invoice->customer?->name ?? '—' }}</h3>@if (!empty($customer['address']))<p>{!! nl2br(e($customer['address'])) !!}</p>@endif @if (!empty($customer['email']))<p>{{ $customer['email'] }}</p>@endif @if (!empty($customer['phone']))<p>{{ $customer['phone'] }}</p>@endif</section>
         @if ($invoice->purchase_order_number)<p class="purchase-order-reference"><span class="eyebrow">{{ $documentLabels['purchase_order'] }}</span><strong>{{ $invoice->purchase_order_number }}</strong></p>@endif
         <div class="invoice-lines"><table>
             <thead><tr><th>{{ $documentLabels['description'] }}</th><th class="number-cell">{{ $documentLabels['quantity'] }}</th><th class="unit-cell">{{ $documentLabels['unit'] }}</th><th class="number-cell">{{ $documentLabels['unit_price'] }}</th><th class="number-cell">{{ $documentLabels['amount'] }}</th></tr></thead>

@@ -44,6 +44,7 @@ class InvoiceChangeReviewController extends Controller
                     'customer_id' => $invoice->customer_id,
                     'template' => $invoice->template,
                     'document_language' => $invoice->document_language,
+                    'invoice_category' => $invoice->invoice_category,
                     'replaces_invoice_id' => $invoice->id,
                     'issued_at' => $invoice->issued_at,
                     'due_at' => $invoice->due_at,

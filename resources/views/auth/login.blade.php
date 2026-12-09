@@ -14,7 +14,7 @@
         </a>
         <div class="auth-story-copy">
             <p class="auth-kicker">HALAMAN ADMIN NKM</p>
-            <h1>Tagihan tersusun.<br>Kerja lebih mudah.</h1>
+            <h1>Invoice tersusun.<br>Kerja lebih mudah.</h1>
             <p>Buat, periksa, dan cetak invoice dengan alur yang jelas dan perhitungan yang tepat.</p>
         </div>
         <div class="auth-visual-stage" aria-hidden="true">
@@ -42,7 +42,7 @@
     <section class="auth-card">
         <p class="eyebrow">AKUN ADMIN</p>
         <h2>Selamat datang kembali</h2>
-        <p class="muted">Masuk untuk mengelola invoice dan data pelanggan NKM.</p>
+        <p class="muted">Masuk untuk mengelola invoice NKM.</p>
         @if (session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ route('login.store') }}" class="stack-form">

@@ -15,6 +15,7 @@ class Invoice extends Model
         'payment_status',
         'template',
         'document_language',
+        'invoice_category',
         'created_by',
         'issued_by',
         'customer_id',

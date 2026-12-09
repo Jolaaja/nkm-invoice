@@ -47,7 +47,7 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 ### Navigasi global
 
 - Gunakan panel navigasi tetap di sisi kiri pada desktop, berlatar putih dengan logo blok hijau, nama **NKM**, dan label kecil **INVOICE OFFICE**.
-- Navigasi menampilkan Beranda, Tagihan, Pelanggan, serta Profil perusahaan dan Persetujuan khusus Admin. Halaman aktif diberi penanda yang jelas.
+- Navigasi menampilkan Beranda dan Invoice, serta Profil perusahaan dan Persetujuan khusus Admin. Halaman aktif diberi penanda yang jelas.
 - Di tablet dan ponsel, panel navigasi menjadi menu samping yang dapat dibuka dan ditutup; sediakan latar penutup dan dukungan tombol Escape.
 - Tampilkan nama akun, peran, dan tombol keluar di bagian bawah navigasi.
 - Header halaman berisi nama bagian; tampilkan tombol **Buat invoice** di halaman yang tidak memiliki tombol utama yang sama.
@@ -56,7 +56,7 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 - Sapaan, penjelasan singkat, dan tombol utama **Buat invoice** berada di area pertama yang terlihat.
 - Gunakan kartu ringkasan konsep, invoice diterbitkan, dan permintaan yang perlu ditinjau.
-- Sediakan jalur cepat untuk membuat invoice, mengelola pelanggan, dan mencari invoice.
+- Sediakan jalur cepat untuk membuat dan mencari invoice.
 - Peringatan profil perusahaan yang belum lengkap tampil jelas tetapi tidak mendominasi layar.
 
 ### Riwayat invoice
@@ -70,8 +70,9 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 - Desktop lebar: editor dan pratinjau berdampingan; editor sedikit lebih sempit daripada lembar pratinjau.
 - Tablet dan ponsel: gunakan pilihan tab **Form invoice / Pratinjau** agar form tidak terlalu padat dan pratinjau tetap terbaca.
-- Kelompokkan pengisian menjadi langkah visual: **01 Informasi perusahaan**, **02 Pelanggan dan tanggal invoice**, **03 Rincian barang atau jasa**, **04 Syarat dan catatan**, serta **05 Tampilan dan bahasa**.
-- Gunakan kata-kata sederhana seperti **Jumlah**, **Harga per satuan**, **Jumlah harga**, dan **Batas pembayaran**. Jelaskan istilah yang belum umum, seperti nomor pesanan (PO).
+- Kelompokkan pengisian menjadi langkah visual: **01 Informasi perusahaan**, **02 Informasi pelanggan dan tanggal invoice**, **03 Rincian barang atau jasa**, **04 Syarat dan catatan**, serta **05 Jenis, tampilan, dan bahasa**.
+- Sediakan kategori invoice **Umum, Jasa, Barang,** dan **Proyek**. Semuanya tetap merupakan invoice komersial; tampilkan kategori pilihan pada preview, riwayat, dan dokumen.
+- Gunakan kata-kata sederhana seperti **Jumlah**, **Harga per satuan**, **Jumlah harga**, dan **Batas pembayaran**. Referensi tambahan cukup berupa kolom teks opsional yang diisi manual, bukan modul pesanan terpisah.
 - Tombol **Simpan sementara** dan **Terbitkan invoice** harus mudah dibedakan. Aksi terbitkan lebih tegas dan meminta konfirmasi.
 - Pertahankan total perkiraan di dekat daftar item; berikan catatan bahwa server menghitung ulang nilai saat menyimpan.
 - Baris item pada ponsel tersusun sebagai kartu: deskripsi penuh, kuantitas dan harga dalam grid dua kolom, total serta hapus pada bagian akhir.
@@ -81,8 +82,8 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 - Kertas **A4 potret**, putih, latar tanpa tekstur, margin cetak konsisten.
 - Bagian atas: garis hijau tipis dengan label **INVOICE KOMERSIAL**; identitas penjual dan logo di kiri, nomor invoice serta tanggal/jatuh tempo di kanan.
-- Informasi **Ditagihkan kepada** memakai panel hijau sangat pucat.
-- Tabel item memiliki header hijau dengan teks putih, deskripsi di kiri, dan kuantitas/harga/jumlah rata kanan.
+- Informasi **Penerima** memakai panel pucat dengan aksen hijau tipis.
+- Tabel item memiliki header hijau pucat dengan teks hijau gelap, deskripsi di kiri, dan kuantitas/harga/jumlah rata kanan.
 - Total akhir ditegaskan dengan garis hijau dan angka lebih besar; informasi rekening, syarat, serta catatan tetap terpisah dari total.
 - Footer memuat ucapan terima kasih dan nomor dokumen.
 - Hindari latar gelap, bayangan, navigasi, tombol, serta elemen aplikasi pada hasil cetak.

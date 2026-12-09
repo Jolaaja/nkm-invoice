@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompanyProfile;
-use App\Models\Customer;
 use App\Models\Invoice;
 use App\Services\InvoiceCalculator;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -34,6 +33,7 @@ class InvoiceController extends Controller
             ->when(! $request->user()->isAdmin(), fn (Builder $query) => $query->where('created_by', $request->user()->id))
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
                 $query->where('number', 'like', '%'.$search.'%')
+                    ->orWhere('customer_snapshot->name', 'like', '%'.$search.'%')
                     ->orWhereHas('customer', fn (Builder $customerQuery) => $customerQuery->where('name', 'like', '%'.$search.'%'));
             }))
             ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
@@ -46,11 +46,10 @@ class InvoiceController extends Controller
         return view('invoices.index', compact('invoices'));
     }
 
-    public function create(Request $request): View
+    public function create(): View
     {
         return view('invoices.form', [
-            'invoice' => new Invoice(['template' => 'classic', 'document_language' => 'id', 'issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
-            'customers' => $this->visibleCustomers($request)->orderBy('name')->get(),
+            'invoice' => new Invoice(['template' => 'classic', 'document_language' => 'id', 'invoice_category' => 'general', 'issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
             'company' => CompanyProfile::query()->first(),
         ]);
     }
@@ -58,15 +57,15 @@ class InvoiceController extends Controller
     public function store(Request $request, InvoiceCalculator $calculator): RedirectResponse
     {
         $validated = $this->validatedInvoice($request);
-        $customer = $this->customerFor($request, (int) $validated['customer_id']);
         $calculated = $calculator->calculate($validated['items']);
 
-        $invoice = DB::transaction(function () use ($request, $validated, $customer, $calculated): Invoice {
+        $invoice = DB::transaction(function () use ($request, $validated, $calculated): Invoice {
             $invoice = Invoice::query()->create([
                 'created_by' => $request->user()->id,
-                'customer_id' => $customer->id,
+                'customer_id' => null,
                 'template' => $validated['template'],
                 'document_language' => $validated['document_language'],
+                'invoice_category' => $validated['invoice_category'],
                 'issued_at' => $validated['issued_at'],
                 'due_at' => $validated['due_at'] ?? null,
                 'purchase_order_number' => $validated['purchase_order_number'] ?? null,
@@ -74,7 +73,7 @@ class InvoiceController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'subtotal' => $calculated['subtotal'],
                 'total' => $calculated['subtotal'],
-                'customer_snapshot' => $this->customerSnapshot($customer),
+                'customer_snapshot' => $this->customerSnapshot($validated),
             ]);
 
             $invoice->items()->createMany($calculated['items']);
@@ -98,14 +97,13 @@ class InvoiceController extends Controller
         return view('invoices.show', compact('invoice'));
     }
 
-    public function edit(Request $request, Invoice $invoice): View
+    public function edit(Invoice $invoice): View
     {
         $this->authorize('update', $invoice);
         $invoice->load('items');
 
         return view('invoices.form', [
             'invoice' => $invoice,
-            'customers' => $this->visibleCustomers($request)->orderBy('name')->get(),
             'company' => CompanyProfile::query()->first(),
         ]);
     }
@@ -114,17 +112,17 @@ class InvoiceController extends Controller
     {
         $this->authorize('update', $invoice);
         $validated = $this->validatedInvoice($request);
-        $customer = $this->customerFor($request, (int) $validated['customer_id']);
         $calculated = $calculator->calculate($validated['items']);
 
-        DB::transaction(function () use ($request, $invoice, $validated, $customer, $calculated): void {
+        DB::transaction(function () use ($request, $invoice, $validated, $calculated): void {
             $lockedInvoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             abort_unless($lockedInvoice->status === 'draft', 409, 'Invoice ini tidak lagi dapat diubah.');
 
             $lockedInvoice->update([
-                'customer_id' => $customer->id,
+                'customer_id' => null,
                 'template' => $validated['template'],
                 'document_language' => $validated['document_language'],
+                'invoice_category' => $validated['invoice_category'],
                 'issued_at' => $validated['issued_at'],
                 'due_at' => $validated['due_at'] ?? null,
                 'purchase_order_number' => $validated['purchase_order_number'] ?? null,
@@ -132,7 +130,7 @@ class InvoiceController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'subtotal' => $calculated['subtotal'],
                 'total' => $calculated['subtotal'],
-                'customer_snapshot' => $this->customerSnapshot($customer),
+                'customer_snapshot' => $this->customerSnapshot($validated),
             ]);
 
             $lockedInvoice->items()->delete();
@@ -154,7 +152,7 @@ class InvoiceController extends Controller
         abort_if(! $company, 422, 'Lengkapi profil perusahaan sebelum menerbitkan invoice.');
 
         DB::transaction(function () use ($request, $invoice, $company): void {
-            $lockedInvoice = Invoice::query()->with('customer')->lockForUpdate()->findOrFail($invoice->id);
+            $lockedInvoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             abort_unless($lockedInvoice->status === 'draft', 409, 'Hanya draft yang dapat diterbitkan.');
 
             $sequence = DB::table('invoice_sequences')->where('id', 1)->lockForUpdate()->first();
@@ -173,7 +171,6 @@ class InvoiceController extends Controller
                 'status' => 'issued',
                 'issued_by' => $request->user()->id,
                 'company_snapshot' => $companySnapshot,
-                'customer_snapshot' => $this->customerSnapshot($lockedInvoice->customer),
                 'published_at' => now(),
             ]);
 
@@ -250,9 +247,13 @@ class InvoiceController extends Controller
     private function validatedInvoice(Request $request): array
     {
         return $request->validate([
-            'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'customer_name' => ['required', 'string', 'max:255'],
+            'customer_address' => ['nullable', 'string', 'max:2000'],
+            'customer_email' => ['nullable', 'email', 'max:255'],
+            'customer_phone' => ['nullable', 'string', 'max:100'],
             'template' => ['required', Rule::in(['classic', 'modern', 'minimal'])],
             'document_language' => ['required', Rule::in(['id', 'en'])],
+            'invoice_category' => ['required', Rule::in(['general', 'services', 'goods', 'project'])],
             'issued_at' => ['required', 'date'],
             'due_at' => ['nullable', 'date', 'after_or_equal:issued_at'],
             'purchase_order_number' => ['nullable', 'string', 'max:100'],
@@ -266,20 +267,14 @@ class InvoiceController extends Controller
         ]);
     }
 
-    private function visibleCustomers(Request $request): Builder
+    private function customerSnapshot(array $validated): array
     {
-        return Customer::query()
-            ->when(! $request->user()->isAdmin(), fn (Builder $query) => $query->where('created_by', $request->user()->id));
-    }
-
-    private function customerFor(Request $request, int $customerId): Customer
-    {
-        return $this->visibleCustomers($request)->findOrFail($customerId);
-    }
-
-    private function customerSnapshot(Customer $customer): array
-    {
-        return $customer->only(['name', 'address', 'email', 'phone']);
+        return [
+            'name' => $validated['customer_name'],
+            'address' => $validated['customer_address'] ?? null,
+            'email' => $validated['customer_email'] ?? null,
+            'phone' => $validated['customer_phone'] ?? null,
+        ];
     }
 
     private function logoData(?string $path): string

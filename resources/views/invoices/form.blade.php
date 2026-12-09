@@ -19,6 +19,11 @@
     if (! in_array($selectedDocumentLanguage, ['id', 'en'], true)) {
         $selectedDocumentLanguage = 'id';
     }
+    $categoryOptions = trans('invoice.document.categories', [], 'id');
+    $selectedInvoiceCategory = old('invoice_category', $invoice->invoice_category ?: 'general');
+    if (! is_string($selectedInvoiceCategory) || ! array_key_exists($selectedInvoiceCategory, $categoryOptions)) {
+        $selectedInvoiceCategory = 'general';
+    }
     $previewLabelsByLanguage = [
         'id' => trans('invoice.document', [], 'id'),
         'en' => trans('invoice.document', [], 'en'),
@@ -26,6 +31,7 @@
     $companyLogo = $company?->logo_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($company->logo_path)
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($company->logo_path)
         : asset('images/nkm-logo-mark.png');
+    $customerSnapshot = $invoice->customer_snapshot?->getArrayCopy() ?? [];
     if (! is_array($itemRows)) {
         $itemRows = $invoice->exists
             ? $invoice->items->map(fn ($item) => ['description' => $item->description, 'quantity' => $item->quantity, 'unit' => $item->unit, 'unit_price' => $item->unit_price])->all()
@@ -39,7 +45,7 @@
             <a class="editor-back-link" href="{{ route('invoices.index') }}">← Kembali ke daftar invoice</a>
             <p class="eyebrow">PEMBUATAN INVOICE NKM</p>
             <h1>{{ $invoice->exists ? 'Lanjutkan invoice' : 'Buat invoice baru' }}</h1>
-            <p class="muted">Isi informasi tagihan dan periksa tampilannya sebelum diterbitkan.</p>
+            <p class="muted">Isi informasi invoice dan periksa tampilannya sebelum diterbitkan.</p>
         </div>
         <div class="heading-actions">
             <span class="status status-draft">{{ $invoice->exists ? 'Belum diterbitkan' : 'Invoice baru' }}</span>
@@ -72,17 +78,15 @@
             @endif
         </section>
         <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">02</span><div><h2>Pelanggan dan tanggal invoice</h2><p class="muted">Pilih pelanggan dan periksa tanggal pembuatan serta batas pembayaran.</p></div></div>
+            <div class="section-title"><span class="section-number">02</span><div><h2>Informasi pelanggan dan tanggal</h2><p class="muted">Ketik informasi pelanggan untuk invoice ini, lalu periksa tanggal penerbitan dan batas pembayaran.</p></div></div>
             <div class="form-grid form-grid-three">
-                <div class="field-span-two"><label for="customer_id">Pelanggan <span class="required">*</span></label>
-                    <select id="customer_id" name="customer_id" required><option value="" data-name="" data-email="" data-phone="" data-address="">Pilih pelanggan</option>
-                        @foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-email="{{ $customer->email }}" data-phone="{{ $customer->phone }}" data-address="{{ $customer->address }}" @selected((string) old('customer_id', $invoice->customer_id) === (string) $customer->id)>{{ $customer->name }}</option>@endforeach
-                    </select>
-                    @if ($customers->isEmpty())<span class="field-help">Belum ada pelanggan. <a href="{{ route('customers.create') }}">Tambah pelanggan</a> terlebih dahulu.</span>@endif
-                </div>
+                <div class="field-span-two"><label for="customer_name">Nama pelanggan atau perusahaan <span class="required">*</span></label><input id="customer_name" name="customer_name" type="text" maxlength="255" value="{{ old('customer_name', $customerSnapshot['name'] ?? $invoice->customer?->name) }}" autocomplete="organization" required></div>
+                <div><label for="customer_email">Email pelanggan</label><input id="customer_email" name="customer_email" type="email" maxlength="255" value="{{ old('customer_email', $customerSnapshot['email'] ?? $invoice->customer?->email) }}" autocomplete="email"></div>
+                <div><label for="customer_phone">Nomor telepon</label><input id="customer_phone" name="customer_phone" type="text" maxlength="100" value="{{ old('customer_phone', $customerSnapshot['phone'] ?? $invoice->customer?->phone) }}" autocomplete="tel"></div>
+                <div class="field-span-two"><label for="customer_address">Alamat pelanggan</label><textarea id="customer_address" name="customer_address" rows="2" maxlength="2000" autocomplete="street-address">{{ old('customer_address', $customerSnapshot['address'] ?? $invoice->customer?->address) }}</textarea></div>
                 <div><label for="issued_at">Tanggal invoice <span class="required">*</span></label><input id="issued_at" name="issued_at" type="date" value="{{ old('issued_at', optional($invoice->issued_at)->format('Y-m-d')) }}" required></div>
                 <div><label for="due_at">Jatuh tempo</label><input id="due_at" name="due_at" type="date" value="{{ old('due_at', optional($invoice->due_at)->format('Y-m-d')) }}"><span class="field-help">Bawaan 14 hari; boleh dikosongkan.</span></div>
-                <div class="field-span-two"><label for="purchase_order_number">Nomor pesanan (PO) atau kontrak (opsional)</label><input id="purchase_order_number" name="purchase_order_number" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Contoh: PO-OPS-2026-001"></div>
+                <div class="field-span-two"><label for="purchase_order_number">Referensi tambahan (opsional)</label><input id="purchase_order_number" name="purchase_order_number" type="text" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Ketik nomor kontrak atau keterangan lain"><span class="field-help">Isi sendiri jika diperlukan; tidak ada daftar pesanan atau pilihan otomatis.</span></div>
             </div>
         </section>
         <section class="panel form-panel">
@@ -114,14 +118,25 @@
             <label for="notes">Catatan</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $invoice->notes) }}</textarea>
         </section>
         <section class="panel form-panel template-picker-panel">
-            <div class="section-title"><span class="section-number">05</span><div><h2>Pilih tampilan dan bahasa</h2><p class="muted">Pilihan ini tersimpan dan digunakan pada invoice yang diterbitkan.</p></div></div>
-            <div class="document-language-field">
-                <label for="document_language">Bahasa invoice</label>
-                <select id="document_language" name="document_language" required>
-                    <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
-                    <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
-                </select>
-                <span class="field-help">Mengubah bahasa pada pratinjau dan PDF. Menu aplikasi tetap berbahasa Indonesia.</span>
+            <div class="section-title"><span class="section-number">05</span><div><h2>Atur jenis, tampilan, dan bahasa</h2><p class="muted">Semua pilihan tersimpan dan digunakan pada invoice yang diterbitkan.</p></div></div>
+            <div class="document-settings-grid">
+                <div class="document-language-field">
+                    <label for="invoice_category">Jenis invoice</label>
+                    <select id="invoice_category" name="invoice_category" required>
+                        @foreach ($categoryOptions as $value => $label)
+                            <option value="{{ $value }}" @selected($selectedInvoiceCategory === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <span class="field-help">Pilih Umum, Jasa, Barang, atau Proyek. Semua pilihan tetap berupa invoice komersial.</span>
+                </div>
+                <div class="document-language-field">
+                    <label for="document_language">Bahasa invoice</label>
+                    <select id="document_language" name="document_language" required>
+                        <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
+                        <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
+                    </select>
+                    <span class="field-help">Bahasa yang digunakan pada pratinjau dan PDF.</span>
+                </div>
             </div>
             <fieldset class="template-picker">
                 <legend class="sr-only">Pilihan desain invoice</legend>
@@ -170,19 +185,20 @@
                 <div class="invoice-number-block">
                     <span id="preview-invoice-number-label" class="eyebrow">Nomor invoice</span>
                     <strong>Belum diterbitkan</strong>
+                    <span id="preview-invoice-category" class="invoice-category-badge">{{ $previewLabelsByLanguage[$selectedDocumentLanguage]['categories'][$selectedInvoiceCategory] }}</span>
                     <span id="preview-number-assigned" class="muted">Nomor dibuat saat diterbitkan</span>
                     <span class="muted"><span id="preview-issue-date-label">Tanggal</span>: <span id="preview-issued-at"></span></span>
                     <span class="muted" id="preview-due-wrap"><span id="preview-due-date-label">Jatuh tempo</span>: <span id="preview-due-at"></span></span>
                 </div>
             </header>
             <section class="bill-to">
-                <span id="preview-billed-to-label" class="eyebrow">DITAGIHKAN KEPADA</span>
-                <h3 id="preview-customer-name">Pilih pelanggan</h3>
+                <span id="preview-billed-to-label" class="eyebrow">PENERIMA</span>
+                <h3 id="preview-customer-name">Nama pelanggan</h3>
                 <p id="preview-customer-address" hidden></p>
                 <p id="preview-customer-email" hidden></p>
                 <p id="preview-customer-phone" hidden></p>
             </section>
-            <p id="preview-purchase-order-wrap" class="purchase-order-preview" hidden><span id="preview-purchase-order-label">Referensi PO / kontrak</span>: <strong id="preview-purchase-order-number"></strong></p>
+            <p id="preview-purchase-order-wrap" class="purchase-order-preview" hidden><span id="preview-purchase-order-label">Referensi</span>: <strong id="preview-purchase-order-number"></strong></p>
             <div class="invoice-lines">
                 <table>
                     <thead><tr><th id="preview-description-label">Deskripsi</th><th id="preview-quantity-label" class="number-cell">Jumlah</th><th id="preview-unit-label">Satuan</th><th id="preview-unit-price-label" class="number-cell">Harga per satuan</th><th id="preview-amount-label" class="number-cell">Jumlah harga</th></tr></thead>
@@ -255,6 +271,8 @@
             const applyDocumentLanguage = () => {
                 const labels = labelsByLanguage[documentLanguage()];
                 previewPaper.lang = documentLanguage();
+                const category = document.getElementById('invoice_category').value;
+                document.getElementById('preview-invoice-category').textContent = labels.categories[category] || labels.categories.general;
                 const previewLabels = {
                     '#preview-document-title': 'commercial_title',
                     '#preview-invoice-number-label': 'invoice_number',
@@ -317,11 +335,10 @@
                 document.getElementById('preview-due-wrap').hidden = !dueDate;
                 setText('#preview-due-at', formatDate(dueDate));
 
-                const selectedCustomer = document.getElementById('customer_id').selectedOptions[0];
-                setText('#preview-customer-name', selectedCustomer.dataset.name, 'Pilih pelanggan');
-                setOptionalText('#preview-customer-address', selectedCustomer.dataset.address);
-                setOptionalText('#preview-customer-email', selectedCustomer.dataset.email);
-                setOptionalText('#preview-customer-phone', selectedCustomer.dataset.phone);
+                setText('#preview-customer-name', document.getElementById('customer_name').value, 'Nama pelanggan');
+                setOptionalText('#preview-customer-address', document.getElementById('customer_address').value);
+                setOptionalText('#preview-customer-email', document.getElementById('customer_email').value);
+                setOptionalText('#preview-customer-phone', document.getElementById('customer_phone').value);
                 setOptionalText('#preview-purchase-order-number', document.getElementById('purchase_order_number').value, '#preview-purchase-order-wrap');
                 setOptionalText('#preview-terms', document.getElementById('payment_terms').value, '#preview-terms-wrap');
                 setOptionalText('#preview-notes', document.getElementById('notes').value, '#preview-notes-wrap');

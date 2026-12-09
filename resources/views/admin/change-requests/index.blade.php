@@ -6,7 +6,7 @@
     <section class="page-heading"><div><p class="eyebrow">TINJAUAN ADMIN</p><h1>Permintaan perubahan</h1><p class="muted">Tinjau permintaan koreksi atau pembatalan. Invoice yang dibatalkan tetap tersimpan sebagai arsip.</p></div></section>
     @forelse ($requests as $changeRequest)
         <article class="panel review-card">
-            <div class="review-heading"><div><span class="status status-{{ $changeRequest->type === 'correction' ? 'correction_pending' : 'cancellation_pending' }}">{{ $changeRequest->type === 'correction' ? 'Koreksi' : 'Pembatalan' }}</span><h2><a href="{{ route('invoices.show', $changeRequest->invoice) }}">{{ $changeRequest->invoice->number }}</a> · {{ $changeRequest->invoice->customer->name }}</h2></div><span class="muted">Dikirim {{ $changeRequest->created_at->format('d/m/Y H:i') }}</span></div>
+            <div class="review-heading"><div><span class="status status-{{ $changeRequest->type === 'correction' ? 'correction_pending' : 'cancellation_pending' }}">{{ $changeRequest->type === 'correction' ? 'Koreksi' : 'Pembatalan' }}</span><h2><a href="{{ route('invoices.show', $changeRequest->invoice) }}">{{ $changeRequest->invoice->number }}</a> · {{ data_get($changeRequest->invoice->customer_snapshot, 'name') ?: ($changeRequest->invoice->customer?->name ?? '—') }}</h2></div><span class="muted">Dikirim {{ $changeRequest->created_at->format('d/m/Y H:i') }}</span></div>
             <p class="review-reason">{{ $changeRequest->reason }}</p>
             <p class="muted">Pemohon: {{ $changeRequest->requester->name }}</p>
             <form method="POST" action="{{ route('admin.change-requests.update', $changeRequest) }}" class="review-form">

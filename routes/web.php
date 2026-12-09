@@ -5,7 +5,6 @@ use App\Http\Controllers\Admin\InvoiceChangeReviewController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\InvoiceChangeRequestController;
 use App\Http\Controllers\InvoiceController;
 use App\Models\Invoice;
@@ -37,7 +36,6 @@ Route::middleware(['auth', 'active', 'admin'])->group(function (): void {
         ]);
     })->name('dashboard');
 
-    Route::resource('customers', CustomerController::class)->only(['index', 'create', 'store', 'edit', 'update']);
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('/invoices/create', [InvoiceController::class, 'create'])->name('invoices.create');
     Route::post('/invoices', [InvoiceController::class, 'store'])->name('invoices.store');

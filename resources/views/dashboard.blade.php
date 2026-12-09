@@ -4,7 +4,7 @@
 
 @section('content')
     <section class="dashboard-hero">
-        <div class="dashboard-hero-copy"><p class="eyebrow">RUANG KERJA NKM</p><h1>Selamat datang, {{ auth()->user()->name }}</h1><p>Semua tagihan dan data pelanggan Anda, tersusun rapi di satu tempat.</p><a class="button button-primary" href="{{ route('invoices.create') }}">＋ Buat invoice</a></div>
+        <div class="dashboard-hero-copy"><p class="eyebrow">RUANG KERJA NKM</p><h1>Selamat datang, {{ auth()->user()->name }}</h1><p>Semua invoice Anda, tersusun rapi di satu tempat.</p><a class="button button-primary" href="{{ route('invoices.create') }}">＋ Buat invoice</a></div>
         <div class="dashboard-hero-art" aria-hidden="true"><div class="hero-document"><span></span><i></i><i></i><i></i><strong>Rp 12.500.000</strong></div><span class="hero-spark hero-spark-one">✦</span><span class="hero-spark hero-spark-two">✦</span></div>
     </section>
     @if (!\App\Models\CompanyProfile::query()->exists())
@@ -19,7 +19,6 @@
     <div class="section-heading"><div><p class="eyebrow">AKSES CEPAT</p><h2>Apa yang ingin Anda lakukan?</h2></div></div>
     <section class="quick-action-grid">
         <a class="quick-action-card" href="{{ route('invoices.create') }}"><span class="quick-action-icon">＋</span><span><strong>Buat invoice</strong><small>Isi rincian dan lihat pratinjau sebelum diterbitkan.</small></span><span class="quick-action-arrow" aria-hidden="true">→</span></a>
-        <a class="quick-action-card" href="{{ route('customers.index') }}"><span class="quick-action-icon">◎</span><span><strong>Kelola pelanggan</strong><small>Simpan dan perbarui informasi pelanggan.</small></span><span class="quick-action-arrow" aria-hidden="true">→</span></a>
         <a class="quick-action-card" href="{{ route('invoices.index') }}"><span class="quick-action-icon">▤</span><span><strong>Cari invoice</strong><small>Lihat status, pembayaran, dan dokumen sebelumnya.</small></span><span class="quick-action-arrow" aria-hidden="true">→</span></a>
     </section>
 @endsection
