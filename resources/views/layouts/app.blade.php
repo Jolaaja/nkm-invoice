@@ -7,7 +7,7 @@
     <title>@yield('title', 'Beranda') · NKM Invoice</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
-<body>
+<body class="@yield('body-class')">
 <header class="site-header">
     <a class="brand" href="{{ route('dashboard') }}" aria-label="NKM Invoice, beranda">
         <span class="brand-mark">N</span>
@@ -29,7 +29,7 @@
         <form method="POST" action="{{ route('logout') }}">@csrf<button class="button button-quiet button-small" type="submit">Keluar</button></form>
     </div>
 </header>
-<main class="page-shell">
+<main class="page-shell @yield('page-class')">
     @if (session('status'))
         <div class="alert alert-success" role="status">{{ session('status') }}</div>
     @endif

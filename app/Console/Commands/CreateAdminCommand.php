@@ -3,14 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use Illuminate\Console\Attributes\Aliases;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
+#[Aliases(['app:create-admin'])]
 class CreateAdminCommand extends Command
 {
-    protected $signature = 'app:create-admin';
+    protected $signature = 'nkm-invoice:create-admin';
 
     protected $description = 'Create an initial NKM invoice administrator account';
 
@@ -18,7 +20,7 @@ class CreateAdminCommand extends Command
     {
         $name = $this->ask('Nama Admin');
         $email = $this->ask('Email Admin');
-        $password = $this->secret('Kata sandi (minimal 12 karakter, huruf besar/kecil, angka, simbol)');
+        $password = $this->secret('Kata sandi (minimal 12 karakter)');
         $confirmation = $this->secret('Ulangi kata sandi');
 
         $validator = Validator::make(
@@ -26,8 +28,11 @@ class CreateAdminCommand extends Command
             [
                 'name' => ['required', 'string', 'max:120'],
                 'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-                'password' => ['required', 'same:confirmation', Password::min(12)->letters()->mixedCase()->numbers()->symbols()],
+                'password' => ['required', 'same:confirmation', Password::min(12)],
                 'confirmation' => ['required'],
+            ],
+            [
+                'password.same' => 'Konfirmasi kata sandi tidak cocok. Masukkan ulang kedua kata sandi dengan sama persis.',
             ],
         );
 

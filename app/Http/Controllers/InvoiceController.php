@@ -46,6 +46,7 @@ class InvoiceController extends Controller
         return view('invoices.form', [
             'invoice' => new Invoice(['issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
             'customers' => $this->visibleCustomers($request)->orderBy('name')->get(),
+            'company' => CompanyProfile::query()->first(),
         ]);
     }
 
@@ -97,6 +98,7 @@ class InvoiceController extends Controller
         return view('invoices.form', [
             'invoice' => $invoice,
             'customers' => $this->visibleCustomers($request)->orderBy('name')->get(),
+            'company' => CompanyProfile::query()->first(),
         ]);
     }
 

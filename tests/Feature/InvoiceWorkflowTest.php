@@ -133,21 +133,43 @@ class InvoiceWorkflowTest extends TestCase
         $this->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'NewSecurePassword123!',
-            'password_confirmation' => 'NewSecurePassword123!',
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
         ])->assertRedirect(route('login'));
 
         $this->post(route('login.store'), [
             'email' => $user->email,
-            'password' => 'NewSecurePassword123!',
+            'password' => 'passphrasepanjang',
         ])->assertRedirect(route('dashboard'));
+    }
+
+    public function test_admin_setup_accepts_a_long_passphrase_without_character_composition_rules(): void
+    {
+        $this->artisan('nkm-invoice:create-admin')
+            ->expectsQuestion('Nama Admin', 'Admin NKM')
+            ->expectsQuestion('Email Admin', 'admin.nkm@example.test')
+            ->expectsQuestion('Kata sandi (minimal 12 karakter)', 'passphrasepanjang')
+            ->expectsQuestion('Ulangi kata sandi', 'passphrasepanjang')
+            ->expectsOutput('Akun Admin dibuat.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Admin NKM',
+            'email' => 'admin.nkm@example.test',
+            'role' => 'admin',
+        ]);
     }
 
     public function test_staff_and_admin_pages_render_for_their_authorized_roles(): void
     {
         $staff = $this->user();
         $this->customer($staff);
-        $this->actingAs($staff)->get(route('invoices.create'))->assertOk()->assertSee('Rincian barang atau jasa');
+        $this->actingAs($staff)->get(route('invoices.create'))
+            ->assertOk()
+            ->assertSee('Rincian barang atau jasa')
+            ->assertSee('PRATINJAU LANGSUNG')
+            ->assertSee('preview-total')
+            ->assertSee('editor-tab-preview');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
         $this->actingAs($this->user('admin'))->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan');

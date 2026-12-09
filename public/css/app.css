@@ -33,6 +33,7 @@ h3 { font-size: 1rem; margin-bottom: .35rem; }
 .sr-only { clip: rect(0,0,0,0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 
 .site-header { align-items: center; background: var(--paper); border-bottom: 1px solid var(--line); display: flex; gap: 2rem; min-height: 76px; padding: 0 max(24px, calc((100vw - 1200px) / 2)); position: sticky; top: 0; z-index: 20; }
+.invoice-editor-page .site-header { padding-left: max(24px, calc((100vw - 1540px) / 2)); padding-right: max(24px, calc((100vw - 1540px) / 2)); }
 .brand { align-items: center; color: var(--ink); display: inline-flex; flex: 0 0 auto; gap: 10px; text-decoration: none; }
 .brand:hover { color: var(--ink); text-decoration: none; }
 .brand-mark { align-items: center; background: var(--green); border-radius: 12px; color: white; display: inline-flex; font-family: Georgia, serif; font-size: 1.65rem; height: 43px; justify-content: center; width: 43px; }
@@ -46,6 +47,7 @@ h3 { font-size: 1rem; margin-bottom: .35rem; }
 .account-name { color: var(--muted); font-size: .83rem; }
 .nav-toggle { background: transparent; border: 0; color: var(--green); cursor: pointer; display: none; font-weight: 700; padding: 10px; }
 .page-shell { margin: 0 auto; max-width: 1200px; min-height: calc(100vh - 146px); padding: 36px 24px 58px; }
+.page-shell-wide { max-width: 1540px; }
 .site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; padding: 18px 24px; text-align: center; }
 .page-heading { align-items: flex-end; display: flex; gap: 20px; justify-content: space-between; margin-bottom: 26px; }
 .compact-heading { align-items: center; }
@@ -148,6 +150,39 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
 .total-preview small { color: var(--muted); display: block; font-size: .73rem; font-weight: 400; }
 .total-preview strong { color: var(--green); font-size: 1.45rem; }
 .sticky-actions { background: var(--wash); bottom: 0; margin: 0 -3px; padding: 12px 3px; position: sticky; z-index: 5; }
+.editor-heading { margin-bottom: 20px; }
+.invoice-workspace { align-items: start; display: grid; gap: 24px; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+.invoice-form { min-width: 0; }
+.live-preview-panel { background: #edf2ef; border-color: #dce5df; min-width: 0; padding: 24px; position: sticky; top: 96px; }
+.live-preview-toolbar { align-items: center; display: flex; justify-content: space-between; margin-bottom: 18px; }
+.live-preview-toolbar h2 { margin-bottom: 3px; }
+.live-preview-toolbar .eyebrow { margin-bottom: 4px; }
+.live-preview-toolbar .muted { font-size: .78rem; }
+.live-invoice-paper { aspect-ratio: 210 / 297; border: 0; border-radius: 4px; box-shadow: 0 18px 42px rgba(22, 43, 32, .15), 0 3px 8px rgba(22, 43, 32, .08); margin: 0; max-width: none; min-height: 740px; padding: 42px 38px; }
+.live-invoice-paper .invoice-head { gap: 20px; padding: 32px 0 25px; }
+.live-invoice-paper .seller-block { min-width: 0; }
+.live-invoice-paper .seller-block h2 { overflow-wrap: anywhere; }
+.live-invoice-paper .seller-block p { overflow-wrap: anywhere; }
+.live-invoice-paper .seller-block h2 { font-size: 1.15rem; }
+.live-invoice-paper .seller-block p { font-size: .86rem; }
+.live-invoice-paper .invoice-number-block { min-width: 150px; }
+.live-invoice-paper .invoice-number-block strong { font-size: 1.08rem; }
+.live-invoice-paper .invoice-number-block .muted { font-size: .79rem; }
+.live-invoice-paper .invoice-topline { font-size: .66rem; letter-spacing: .09em; }
+.live-invoice-paper .bill-to { margin-bottom: 23px; padding: 16px 18px; }
+.live-invoice-paper .bill-to h3 { font-size: 1rem; }
+.live-invoice-paper .bill-to p { font-size: .84rem; }
+.live-invoice-paper .invoice-lines { overflow-x: auto; }
+.live-invoice-paper .invoice-lines table { min-width: 480px; }
+.live-invoice-paper .invoice-lines th, .live-invoice-paper .invoice-lines td { font-size: .82rem; padding: 11px 9px; }
+.live-invoice-paper .invoice-total { max-width: 320px; }
+.live-invoice-paper .grand-total { font-size: 1.2rem; }
+.live-invoice-paper .invoice-notes { font-size: .87rem; }
+.live-invoice-paper .invoice-footer { gap: 10px; font-size: .76rem; }
+.preview-footnote { color: var(--muted); font-size: .74rem; margin: 12px 0 0; }
+.editor-view-toggle, .preview-back-button, .preview-save-button { display: none; }
+.preview-profile-warning { font-size: .78rem; padding: 9px 11px; }
+.invoice-workspace[data-mobile-view="preview"] #invoice-preview-panel { outline: none; }
 
 .invoice-paper { background: white; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); margin: 0 auto 22px; max-width: 900px; padding: 42px 50px; }
 .invoice-topline { border-bottom: 2px solid var(--green); color: var(--green); display: flex; font-size: .72rem; font-weight: 850; justify-content: space-between; letter-spacing: .12em; padding-bottom: 12px; }
@@ -203,6 +238,23 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
     .page-shell { padding: 28px 18px 45px; }
     .invoice-paper { padding: 34px; }
 }
+@media (max-width: 1279px) {
+    .invoice-workspace { display: block; }
+    .editor-view-toggle { background: #e9efeb; border-radius: 11px; display: grid; gap: 5px; grid-template-columns: 1fr 1fr; margin-bottom: 15px; padding: 4px; }
+    .editor-view-toggle .button { border-color: transparent; min-height: 40px; }
+    .editor-view-toggle .button.is-active { background: white; border-color: var(--line); box-shadow: 0 2px 6px rgba(27, 55, 42, .07); color: var(--green-dark); }
+    .invoice-workspace[data-mobile-view="form"] #invoice-preview-panel { display: none; }
+    .invoice-workspace[data-mobile-view="preview"] #invoice-editor-form { display: none; }
+    .live-preview-panel { margin-bottom: 20px; position: static; }
+    .preview-back-button, .preview-save-button { display: inline-flex; margin-top: 12px; }
+    .preview-save-button { margin-left: 8px; }
+}
+@media (min-width: 1280px) {
+    .invoice-workspace .form-panel { padding: 19px; }
+    .invoice-workspace .item-row { gap: 8px; grid-template-columns: minmax(135px, 1.5fr) minmax(72px, .65fr) minmax(100px, 1fr) minmax(78px, .8fr); }
+    .invoice-workspace .item-total strong { font-size: .75rem; }
+    .invoice-workspace .item-total .button { font-size: .68rem; padding: 2px 5px; }
+}
 @media (max-width: 700px) {
     .site-header { flex-wrap: wrap; justify-content: space-between; min-height: 68px; padding: 10px 16px; }
     .brand-mark { height: 38px; width: 38px; }
@@ -254,6 +306,19 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
     .invoice-lines { overflow-x: auto; }
     .invoice-lines table { min-width: 520px; }
     .invoice-lines th, .invoice-lines td { padding: 10px 7px; }
+    .live-preview-panel { padding: 16px; }
+    .live-invoice-paper { aspect-ratio: auto; min-height: 740px; padding: 26px 20px; }
+    .live-invoice-paper .invoice-head { flex-direction: column; }
+    .live-invoice-paper .invoice-number-block { align-items: flex-start; }
+    .live-invoice-paper .invoice-lines table { min-width: 0; table-layout: fixed; }
+    .live-invoice-paper .invoice-lines th, .live-invoice-paper .invoice-lines td { font-size: .72rem; overflow-wrap: anywhere; padding: 8px 4px; white-space: normal; }
+    .live-invoice-paper .invoice-lines th:first-child, .live-invoice-paper .invoice-lines td:first-child { width: 38%; }
+    .live-invoice-paper .invoice-lines th:nth-child(2), .live-invoice-paper .invoice-lines td:nth-child(2) { width: 14%; }
+    .live-invoice-paper .invoice-lines th:nth-child(3), .live-invoice-paper .invoice-lines td:nth-child(3),
+    .live-invoice-paper .invoice-lines th:nth-child(4), .live-invoice-paper .invoice-lines td:nth-child(4) { width: 24%; }
+    .live-invoice-paper .number-cell { white-space: normal; }
+    .preview-back-button, .preview-save-button { width: 100%; }
+    .preview-save-button { margin-left: 0; }
     .request-panel { grid-template-columns: 1fr; }
     .review-heading, .review-form { align-items: stretch; display: flex; flex-direction: column; }
     .review-form .form-actions { justify-content: flex-start; }

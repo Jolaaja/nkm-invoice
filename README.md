@@ -8,6 +8,7 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 - Admin mengelola akun staf dan profil penjual NKM.
 - Staf mengelola pelanggan dan invoice miliknya; Admin dapat mengakses seluruh invoice.
 - Draft dapat disunting. Penerbitan membuat nomor berurutan global `NKM/INV/0001`, `NKM/INV/0002`, dan seterusnya.
+- Form draft menampilkan pratinjau invoice langsung yang mengikuti pilihan pelanggan, tanggal, rincian item, dan catatan; pada layar kecil tersedia tampilan Form/Pratinjau.
 - Invoice terbit tidak dapat diedit. Koreksi membuat draft pengganti setelah persetujuan Admin; pembatalan memerlukan persetujuan dan alasan. Aktivitas disimpan.
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
 - Unduh dan tampilan PDF hanya melalui sesi login. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
@@ -22,12 +23,12 @@ Copy-Item .env.example .env
 composer install
 php artisan key:generate
 php artisan migrate
-php artisan app:create-admin
+php artisan nkm-invoice:create-admin
 php artisan storage:link
 php artisan serve
 ```
 
-Buka `http://localhost:8000`. Perintah pembuatan Admin meminta nama, email, dan kata sandi interaktif; tidak ada akun bawaan. Sediakan layanan SMTP untuk email pemulihan dan undangan akun staf. Konfigurasikan `MAIL_*` di `.env` sebelum menguji alur email.
+Buka `http://localhost:8000`. Perintah pembuatan Admin meminta nama, email, dan kata sandi interaktif; kata sandi minimal 12 karakter tanpa aturan kombinasi karakter, dan tidak ada akun bawaan. Alias kompatibel `php artisan app:create-admin` juga tersedia. Sediakan layanan SMTP untuk email pemulihan dan undangan akun staf. Konfigurasikan `MAIL_*` di `.env` sebelum menguji alur email.
 
 Periksa kualitas:
 

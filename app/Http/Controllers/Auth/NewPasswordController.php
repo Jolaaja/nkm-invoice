@@ -27,7 +27,7 @@ class NewPasswordController extends Controller
         $validated = $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12)->letters()->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'confirmed', PasswordRule::min(12)],
         ]);
 
         $status = Password::reset($validated, function ($user, string $password): void {

@@ -1,9 +1,14 @@
 @extends('layouts.app')
 
 @section('title', $invoice->exists ? 'Ubah draft invoice' : 'Buat invoice')
+@section('page-class', 'page-shell-wide')
+@section('body-class', 'invoice-editor-page')
 
 @php
     $itemRows = old('items');
+    $companyLogo = $company?->logo_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($company->logo_path)
+        ? \Illuminate\Support\Facades\Storage::disk('public')->url($company->logo_path)
+        : null;
     if (! is_array($itemRows)) {
         $itemRows = $invoice->exists
             ? $invoice->items->map(fn ($item) => ['description' => $item->description, 'quantity' => $item->quantity, 'unit_price' => $item->unit_price])->all()
@@ -12,16 +17,24 @@
 @endphp
 
 @section('content')
-    <div class="page-heading compact-heading"><div><p class="eyebrow">DOKUMEN KOMERSIAL</p><h1>{{ $invoice->exists ? 'Ubah draft invoice' : 'Buat invoice baru' }}</h1><p class="muted">Total dihitung dan divalidasi kembali oleh server sebelum tersimpan.</p></div><a class="button button-quiet" href="{{ route('invoices.index') }}">Kembali ke riwayat</a></div>
-    <form method="POST" action="{{ $invoice->exists ? route('invoices.update', $invoice) : route('invoices.store') }}" class="stack-form invoice-form">
+    <div class="page-heading compact-heading editor-heading">
+        <div><p class="eyebrow">DOKUMEN KOMERSIAL</p><h1>{{ $invoice->exists ? 'Ubah draft invoice' : 'Buat invoice baru' }}</h1><p class="muted">Lengkapi detail invoice dan lihat pratinjau langsung sebelum menyimpan.</p></div>
+        <a class="button button-quiet" href="{{ route('invoices.index') }}">Kembali ke riwayat</a>
+    </div>
+    <div class="editor-view-toggle" role="tablist" aria-label="Tampilan editor invoice">
+        <button id="editor-tab-form" class="button button-secondary is-active" type="button" role="tab" aria-selected="true" aria-controls="invoice-editor-form">Form invoice</button>
+        <button id="editor-tab-preview" class="button button-quiet" type="button" role="tab" aria-selected="false" aria-controls="invoice-preview-panel">Pratinjau</button>
+    </div>
+    <div class="invoice-workspace" id="invoice-workspace" data-mobile-view="form">
+    <form id="invoice-editor-form" method="POST" action="{{ $invoice->exists ? route('invoices.update', $invoice) : route('invoices.store') }}" class="stack-form invoice-form">
         @csrf
         @if ($invoice->exists) @method('PUT') @endif
         <section class="panel form-panel">
             <div class="section-title"><span class="section-number">01</span><div><h2>Pelanggan dan tanggal</h2><p class="muted">Pilih data pelanggan yang sudah tersimpan.</p></div></div>
             <div class="form-grid form-grid-three">
                 <div class="field-span-two"><label for="customer_id">Pelanggan <span class="required">*</span></label>
-                    <select id="customer_id" name="customer_id" required><option value="">Pilih pelanggan</option>
-                        @foreach ($customers as $customer)<option value="{{ $customer->id }}" @selected((string) old('customer_id', $invoice->customer_id) === (string) $customer->id)>{{ $customer->name }}</option>@endforeach
+                    <select id="customer_id" name="customer_id" required><option value="" data-name="" data-email="" data-phone="" data-address="">Pilih pelanggan</option>
+                        @foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-email="{{ $customer->email }}" data-phone="{{ $customer->phone }}" data-address="{{ $customer->address }}" @selected((string) old('customer_id', $invoice->customer_id) === (string) $customer->id)>{{ $customer->name }}</option>@endforeach
                     </select>
                     @if ($customers->isEmpty())<span class="field-help">Belum ada pelanggan. <a href="{{ route('customers.create') }}">Tambah pelanggan</a> terlebih dahulu.</span>@endif
                 </div>
@@ -57,22 +70,137 @@
         </section>
         <div class="form-actions sticky-actions"><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">Simpan sebagai draft</button></div>
     </form>
+    <aside id="invoice-preview-panel" class="panel live-preview-panel" role="tabpanel" aria-labelledby="editor-tab-preview">
+        <div class="live-preview-toolbar">
+            <div><p class="eyebrow">PRATINJAU LANGSUNG</p><h2>Dokumen invoice</h2><p class="muted">Perubahan pada form akan tampil di sini.</p></div>
+            <span class="status status-draft">Draft</span>
+        </div>
+        @unless ($company)
+            <div class="alert alert-warning preview-profile-warning">
+                Profil perusahaan belum diatur; bagian penjual akan tampil setelah Admin melengkapinya.
+            </div>
+        @endunless
+        <article class="invoice-paper live-invoice-paper" aria-label="Pratinjau dokumen invoice">
+            <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
+            <header class="invoice-head">
+                <div class="seller-block">
+                    <img id="preview-company-logo" class="company-logo-screen" src="{{ $companyLogo ?? '' }}" alt="Logo perusahaan" @if (! $companyLogo) hidden @endif>
+                    <h2 id="preview-company-name">{{ $company?->name ?: 'CV Nadia Karya Mandiri' }}</h2>
+                    <p id="preview-company-address">{{ $company?->address ?: 'Alamat perusahaan' }}</p>
+                    <p id="preview-company-email" @if (! $company?->email) hidden @endif>{{ $company?->email }}</p>
+                    <p id="preview-company-phone" @if (! $company?->phone) hidden @endif>{{ $company?->phone }}</p>
+                    <p id="preview-company-website" @if (! $company?->website) hidden @endif>{{ $company?->website }}</p>
+                </div>
+                <div class="invoice-number-block">
+                    <span class="eyebrow">NOMOR INVOICE</span>
+                    <strong>Draft</strong>
+                    <span class="muted">Nomor dibuat saat diterbitkan</span>
+                    <span class="muted">Tanggal: <span id="preview-issued-at"></span></span>
+                    <span class="muted" id="preview-due-wrap">Jatuh tempo: <span id="preview-due-at"></span></span>
+                </div>
+            </header>
+            <section class="bill-to">
+                <span class="eyebrow">DITAGIHKAN KEPADA</span>
+                <h3 id="preview-customer-name">Pilih pelanggan</h3>
+                <p id="preview-customer-address" hidden></p>
+                <p id="preview-customer-email" hidden></p>
+                <p id="preview-customer-phone" hidden></p>
+            </section>
+            <div class="invoice-lines">
+                <table>
+                    <thead><tr><th>Deskripsi</th><th class="number-cell">Kuantitas</th><th class="number-cell">Harga satuan</th><th class="number-cell">Jumlah</th></tr></thead>
+                    <tbody id="preview-items"></tbody>
+                </table>
+            </div>
+            <div class="invoice-total">
+                <div class="total-row"><span>Subtotal</span><strong id="preview-subtotal">Rp 0</strong></div>
+                <div class="total-row grand-total"><span>Total</span><strong id="preview-total">Rp 0</strong></div>
+            </div>
+            <section class="invoice-notes">
+                <div id="preview-terms-wrap" hidden><h4>Syarat pembayaran</h4><p id="preview-terms"></p></div>
+                <div id="preview-payment-wrap" @if (! $company?->payment_instructions) hidden @endif><h4>Informasi pembayaran</h4><p id="preview-payment">{{ $company?->payment_instructions }}</p></div>
+                <div id="preview-notes-wrap" hidden><h4>Catatan</h4><p id="preview-notes"></p></div>
+            </section>
+            <footer class="invoice-footer"><span>Terima kasih atas kepercayaan Anda.</span><span>Draft · NKM</span></footer>
+        </article>
+        <p class="preview-footnote">Nilai pada pratinjau adalah perkiraan. Server menghitung ulang total saat draft disimpan.</p>
+        <button class="button button-secondary preview-back-button" type="button">Kembali ke form</button>
+        <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">Simpan sebagai draft</button>
+    </aside>
+    </div>
     <script>
         (() => {
             const list = document.getElementById('invoice-items');
             const template = document.getElementById('item-template');
             const total = document.getElementById('invoice-total');
-            const format = (amount) => 'Rp ' + Math.round(amount).toLocaleString('id-ID');
+            const previewItems = document.getElementById('preview-items');
+            const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+            const format = (amount) => currency.format(Math.round(amount));
+            const setText = (selector, value, fallback = '—') => {
+                document.querySelector(selector).textContent = value?.trim() || fallback;
+            };
+            const setOptionalText = (selector, value, wrapper = selector) => {
+                const element = document.querySelector(selector);
+                element.textContent = value?.trim() || '';
+                element.hidden = !value?.trim();
+                if (wrapper !== selector) {
+                    document.querySelector(wrapper).hidden = !value?.trim();
+                }
+            };
+            const formatDate = (value) => {
+                if (!value) {
+                    return '';
+                }
+                const [year, month, day] = value.split('-').map(Number);
+                return new Intl.DateTimeFormat('id-ID', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric',
+                    timeZone: 'Asia/Jakarta',
+                }).format(new Date(Date.UTC(year, month - 1, day, 7)));
+            };
+            const appendCell = (row, value, className = '') => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                if (className) {
+                    cell.className = className;
+                }
+                row.appendChild(cell);
+            };
             const recalculate = () => {
                 let sum = 0;
+                previewItems.replaceChildren();
                 list.querySelectorAll('[data-item-row]').forEach((row) => {
-                    const quantity = Number(row.querySelector('[data-quantity]').value) || 0;
+                    const quantityInput = row.querySelector('[data-quantity]').value;
+                    const quantity = Number(quantityInput) || 0;
                     const price = Number(row.querySelector('[data-price]').value) || 0;
                     const amount = Math.round(quantity * price);
                     row.querySelector('[data-line-total]').textContent = format(amount);
                     sum += amount;
+
+                    const previewRow = document.createElement('tr');
+                    appendCell(previewRow, row.querySelector('.item-description input').value.trim() || 'Rincian barang/jasa');
+                    appendCell(previewRow, quantity.toLocaleString('id-ID', { maximumFractionDigits: 3 }), 'number-cell');
+                    appendCell(previewRow, format(price), 'number-cell');
+                    appendCell(previewRow, format(amount), 'number-cell');
+                    previewItems.appendChild(previewRow);
                 });
                 total.textContent = format(sum);
+                document.getElementById('preview-subtotal').textContent = format(sum);
+                document.getElementById('preview-total').textContent = format(sum);
+                setText('#preview-issued-at', formatDate(document.getElementById('issued_at').value), '—');
+
+                const dueDate = document.getElementById('due_at').value;
+                document.getElementById('preview-due-wrap').hidden = !dueDate;
+                setText('#preview-due-at', formatDate(dueDate));
+
+                const selectedCustomer = document.getElementById('customer_id').selectedOptions[0];
+                setText('#preview-customer-name', selectedCustomer.dataset.name, 'Pilih pelanggan');
+                setOptionalText('#preview-customer-address', selectedCustomer.dataset.address);
+                setOptionalText('#preview-customer-email', selectedCustomer.dataset.email);
+                setOptionalText('#preview-customer-phone', selectedCustomer.dataset.phone);
+                setOptionalText('#preview-terms', document.getElementById('payment_terms').value, '#preview-terms-wrap');
+                setOptionalText('#preview-notes', document.getElementById('notes').value, '#preview-notes-wrap');
             };
             document.getElementById('add-item').addEventListener('click', () => {
                 const index = Math.max(-1, ...Array.from(list.querySelectorAll('[name^="items["]'), (input) => {
@@ -82,13 +210,30 @@
                 list.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', String(index)));
                 recalculate();
             });
-            list.addEventListener('input', recalculate);
+            document.getElementById('invoice-editor-form').addEventListener('input', recalculate);
+            document.getElementById('invoice-editor-form').addEventListener('change', recalculate);
             list.addEventListener('click', (event) => {
                 if (event.target.closest('.remove-item') && list.querySelectorAll('[data-item-row]').length > 1) {
                     event.target.closest('[data-item-row]').remove();
                     recalculate();
                 }
             });
+
+            const workspace = document.getElementById('invoice-workspace');
+            const formTab = document.getElementById('editor-tab-form');
+            const previewTab = document.getElementById('editor-tab-preview');
+            const selectView = (view) => {
+                workspace.dataset.mobileView = view;
+                const showPreview = view === 'preview';
+                formTab.setAttribute('aria-selected', String(!showPreview));
+                previewTab.setAttribute('aria-selected', String(showPreview));
+                formTab.classList.toggle('is-active', !showPreview);
+                previewTab.classList.toggle('is-active', showPreview);
+            };
+            formTab.addEventListener('click', () => selectView('form'));
+            previewTab.addEventListener('click', () => selectView('preview'));
+            document.querySelector('.preview-back-button').addEventListener('click', () => selectView('form'));
+
             recalculate();
         })();
     </script>

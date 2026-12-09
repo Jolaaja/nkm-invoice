@@ -9,7 +9,7 @@
         @csrf<input type="hidden" name="token" value="{{ $token }}">
         <label for="email">Email</label><input id="email" name="email" type="email" value="{{ old('email', $email) }}" autocomplete="email" required>
         <label for="password">Kata sandi baru</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required>
-        <small class="field-help">Minimal 12 karakter, dengan huruf besar/kecil, angka, dan simbol.</small>
+        <small class="field-help">Minimal 12 karakter. Anda boleh menggunakan passphrase yang mudah diingat.</small>
         <label for="password_confirmation">Ulangi kata sandi baru</label><input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
         <button class="button button-primary button-wide" type="submit">Simpan kata sandi</button>
     </form>
