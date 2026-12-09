@@ -210,6 +210,39 @@ class InvoiceController extends Controller
         return $request->query('inline') === '1' ? $pdf->stream($filename) : $pdf->download($filename);
     }
 
+    public function updatePaymentStatus(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_status' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        DB::transaction(function () use ($request, $invoice, $validated): void {
+            $lockedInvoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            abort_unless($lockedInvoice->number && $lockedInvoice->status !== 'draft', 409, 'Status pembayaran hanya dapat dicatat pada invoice yang sudah diterbitkan.');
+
+            $previousStatus = $lockedInvoice->payment_status;
+            $paymentStatus = trim((string) ($validated['payment_status'] ?? ''));
+            $paymentStatus = $paymentStatus === '' ? null : $paymentStatus;
+
+            if ($previousStatus === $paymentStatus) {
+                return;
+            }
+
+            $lockedInvoice->update(['payment_status' => $paymentStatus]);
+            $lockedInvoice->activities()->create([
+                'actor_id' => $request->user()->id,
+                'event' => 'payment_status_updated',
+                'reason' => 'Status pembayaran diubah dari "'.($previousStatus ?: 'Belum diatur').'" menjadi "'.($paymentStatus ?: 'Belum diatur').'".',
+                'details' => [
+                    'previous_status' => $previousStatus,
+                    'payment_status' => $paymentStatus,
+                ],
+            ]);
+        });
+
+        return redirect()->route('invoices.show', $invoice)->with('status', 'Status pembayaran berhasil disimpan.');
+    }
+
     private function validatedInvoice(Request $request): array
     {
         return $request->validate([

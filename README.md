@@ -10,8 +10,9 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 - Draft dapat disunting. Penerbitan membuat nomor berurutan global `NKM/INV/0001`, `NKM/INV/0002`, dan seterusnya.
 - Form draft menampilkan pratinjau langsung dan tiga desain yang dapat dipilih (NKM Klasik, Modern, Minimalis); pilihan tersimpan pada invoice dan dipakai konsisten di halaman, PDF, serta draft koreksi.
 - Invoice terbit tidak dapat diedit. Koreksi membuat draft pengganti setelah persetujuan Admin; pembatalan memerlukan persetujuan dan alasan. Aktivitas disimpan.
+- Admin dapat mengetik keterangan status pembayaran secara manual; keterlambatan tidak ditentukan otomatis dan setiap perubahan dicatat.
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
-- Unduh dan tampilan PDF hanya melalui sesi Admin. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
+- Unduh PDF langsung dari invoice hanya melalui sesi Admin; tidak ada tautan berbagi publik. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
 - Waktu aplikasi menggunakan `Asia/Jakarta`; tampilan tanggal menggunakan format Indonesia.
 
 ## Menjalankan lokal
@@ -45,8 +46,7 @@ composer check-platform-reqs
 3. Tambahkan pelanggan di **Pelanggan**, lalu pilih pelanggan saat membuat invoice.
 4. Simpan draft untuk dilanjutkan nanti. Periksa tanggal, jatuh tempo, kuantitas, harga, syarat, dan catatan.
 5. Terbitkan setelah profil perusahaan dan rincian benar. Invoice terbit mendapat nomor berurutan dan tidak dapat diubah.
-6. Unduh PDF atau buka tampilan PDF untuk mencetak. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**; persetujuan koreksi membuat draft pengganti.
-7. Atur backup database dan berkas logo sesuai bagian produksi sebelum menyimpan data riil.
+6. Ketik keterangan pembayaran secara manual pada detail invoice bila diperlukan. Unduh PDF atau buka tampilan PDF untuk mencetak. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**; persetujuan koreksi membuat draft pengganti.
 
 ## Persyaratan dan langkah produksi
 
@@ -57,9 +57,9 @@ Sebelum produksi:
 1. Siapkan database MySQL/MariaDB terpisah khusus aplikasi ini. Atur document root domain ke folder `public`; jangan paparkan root project, `.env`, storage privat, atau dump backup.
 2. Buat `.env` produksi dari `.env.example` secara aman. Atur `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://invoice.nkmfinanceoffice.com`, `SESSION_SECURE_COOKIE=true`, kredensial database dan SMTP yang terpisah; jangan commit atau masukkan rahasia ke log.
 3. Buat `APP_KEY` unik, jalankan `php artisan migrate --force`, `php artisan storage:link`, dan `php artisan optimize`. Uji login, reset email, unggah logo, PDF, izin direktori, dan HTTPS di staging.
-4. Atur backup terenkripsi dan terjadwal untuk database dan `storage/app/public` (logo), simpan di lokasi terpisah, batasi retensi, dan uji pemulihan. Tidak ada data invoice/PDF pelanggan yang dapat diakses melalui tautan publik.
+4. Sesuai keputusan pemilik, aplikasi tidak membuat backup invoice otomatis dan tidak menyediakan tautan PDF publik. Pahami risiko kehilangan data sebelum mengoperasikan aplikasi produksi.
 5. Deploy hanya setelah persetujuan eksplisit pemilik. Jangan mengubah DNS atau mengunggah aplikasi ke Hostinger sebelum persetujuan tersebut.
 
 ## Keputusan bisnis awal
 
-Nomor berurutan tanpa reset tahunan; IDR; tanpa pajak/diskon; jatuh tempo bawaan 14 hari yang dapat diubah per invoice; hanya Admin yang dapat masuk dan mengelola aplikasi; koreksi/pembatalan perlu persetujuan Admin dan alasan tercatat; PDF hanya untuk Admin yang login. Invoice ini bukan Faktur Pajak/e-Faktur.
+Nomor berurutan tanpa reset tahunan; IDR; tanpa pajak/diskon; jatuh tempo bawaan 14 hari yang dapat diubah per invoice; hanya Admin yang dapat masuk dan mengelola aplikasi; status pembayaran diketik manual oleh Admin dan keterlambatan tidak dihitung otomatis; koreksi/pembatalan perlu persetujuan Admin dan alasan tercatat; unduh PDF hanya untuk Admin yang login dan tidak ada tautan publik. Invoice ini bukan Faktur Pajak/e-Faktur.

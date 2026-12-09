@@ -289,10 +289,66 @@ class InvoiceWorkflowTest extends TestCase
             ->assertForbidden();
         $pdf = $this->actingAs($owner)->get(route('invoices.pdf', $invoice));
         $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('attachment;', $pdf->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
 
         $otherAdmin = $this->user();
         $this->actingAs($otherAdmin)->get(route('invoices.pdf', $invoice))->assertOk();
+    }
+
+    public function test_admin_manually_updates_payment_status_and_records_the_change_without_editing_invoice_document(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $invoice = $this->createIssuedInvoice($admin, $customer, [
+            'issued_at' => '2020-01-01',
+            'due_at' => '2020-01-15',
+        ]);
+
+        $this->assertNull($invoice->payment_status);
+        $this->actingAs($admin)->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('Status pembayaran (manual)')
+            ->assertSee('Belum diatur');
+
+        $this->patch(route('invoices.payment-status.update', $invoice), [
+            'payment_status' => 'Terlambat - menunggu konfirmasi',
+        ])->assertRedirect(route('invoices.show', $invoice));
+
+        $invoice->refresh();
+        $this->assertSame('Terlambat - menunggu konfirmasi', $invoice->payment_status);
+        $this->assertSame('issued', $invoice->status);
+        $this->assertSame('NKM/INV/0001', $invoice->number);
+        $this->assertSame(175000, $invoice->total);
+        $this->assertDatabaseHas('invoice_activities', [
+            'invoice_id' => $invoice->id,
+            'actor_id' => $admin->id,
+            'event' => 'payment_status_updated',
+            'reason' => 'Status pembayaran diubah dari "Belum diatur" menjadi "Terlambat - menunggu konfirmasi".',
+        ]);
+
+        $this->get(route('invoices.index'))->assertOk()->assertSee('Terlambat - menunggu konfirmasi');
+    }
+
+    public function test_only_admins_can_update_payment_status_and_drafts_cannot_have_a_payment_status(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $invoice = $this->createIssuedInvoice($admin, $customer);
+        $staff = $this->user('staff');
+        $this->post(route('invoices.store'), $this->invoicePayload($customer))->assertRedirect();
+        $draft = Invoice::query()->latest('id')->firstOrFail();
+
+        $this->actingAs($staff)
+            ->patch(route('invoices.payment-status.update', $invoice), ['payment_status' => 'Lunas'])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->patch(route('invoices.payment-status.update', $draft), ['payment_status' => 'Lunas'])
+            ->assertStatus(409);
+
+        $this->patch(route('invoices.payment-status.update', $invoice), ['payment_status' => str_repeat('x', 101)])
+            ->assertSessionHasErrors('payment_status');
     }
 
     public function test_correction_requires_admin_approval_and_replacement_gets_new_number(): void

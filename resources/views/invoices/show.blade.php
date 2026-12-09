@@ -12,7 +12,7 @@
         $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
         $statusLabels = ['draft' => 'Draft', 'issued' => 'Terbit', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
         $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
-        $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
+        $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'payment_status_updated' => 'Status pembayaran diperbarui', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
     @endphp
     <div class="page-heading compact-heading no-print">
         <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Draft #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
@@ -33,6 +33,23 @@
     @endif
     @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
         <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
+    @endif
+    @if ($invoice->number)
+        <section class="panel no-print">
+            <p class="eyebrow">PELACAKAN INTERNAL</p>
+            <h2>Status pembayaran (manual)</h2>
+            <p class="muted">Status tidak berubah otomatis berdasarkan tanggal jatuh tempo. Masukkan keterangan pembayaran sesuai informasi yang diterima.</p>
+            <form method="POST" action="{{ route('invoices.payment-status.update', $invoice) }}" class="stack-form">
+                @csrf
+                @method('PATCH')
+                <label for="payment_status">Keterangan pembayaran</label>
+                <input id="payment_status" name="payment_status" type="text" maxlength="100" value="{{ old('payment_status', $invoice->payment_status) }}" placeholder="Contoh: Belum dibayar, Sebagian, Lunas, Terlambat">
+                @error('payment_status')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+                <span class="field-help">Kosongkan untuk menghapus keterangan. Perubahan dicatat pada aktivitas invoice.</span>
+                <div><span class="status">{{ $invoice->payment_status ?: 'Belum diatur' }}</span></div>
+                <button class="button button-secondary" type="submit">Simpan keterangan</button>
+            </form>
+        </section>
     @endif
     <article class="invoice-paper invoice-document invoice-template-{{ $templateName }}">
         <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>

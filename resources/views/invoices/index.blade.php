@@ -28,7 +28,7 @@
             <div class="empty-state"><span class="empty-icon">▤</span><h2>Belum ada invoice</h2><p>Invoice yang Anda buat akan muncul di sini.</p><a class="button button-primary" href="{{ route('invoices.create') }}">Buat invoice pertama</a></div>
         @else
             <div class="table-wrap invoice-list-table"><table>
-                <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Tanggal</th><th>Total</th><th>Status</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+                <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Tanggal</th><th>Total</th><th>Status</th><th>Pembayaran</th><th><span class="sr-only">Aksi</span></th></tr></thead>
                 <tbody>
                 @foreach ($invoices as $invoice)
                     <tr>
@@ -37,6 +37,7 @@
                         <td data-label="Tanggal">{{ $invoice->issued_at->format('d/m/Y') }}</td>
                         <td data-label="Total"><strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></td>
                         <td data-label="Status"><span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span></td>
+                        <td data-label="Pembayaran">{{ $invoice->number ? ($invoice->payment_status ?: 'Belum diatur') : '—' }}</td>
                         <td class="table-actions"><a class="text-link" href="{{ route('invoices.show', $invoice) }}">Buka</a>@if ($invoice->number)<a class="text-link" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>@endif</td>
                     </tr>
                 @endforeach
@@ -51,6 +52,7 @@
                         </div>
                         <div class="invoice-mobile-customer">{{ $invoice->customer_snapshot['name'] ?? $invoice->customer->name }}</div>
                         <div class="invoice-mobile-meta"><span>Tanggal <strong>{{ $invoice->issued_at->format('d/m/Y') }}</strong></span><span>Total <strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></span></div>
+                        @if ($invoice->number)<div class="invoice-mobile-meta"><span>Pembayaran <strong>{{ $invoice->payment_status ?: 'Belum diatur' }}</strong></span></div>@endif
                         <div class="invoice-mobile-actions">
                             <a class="button button-secondary button-small" href="{{ route('invoices.show', $invoice) }}">Buka invoice</a>
                             @if ($invoice->number)<a class="button button-quiet button-small" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>@endif
