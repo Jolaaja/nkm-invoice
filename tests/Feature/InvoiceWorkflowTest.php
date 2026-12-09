@@ -50,6 +50,7 @@ class InvoiceWorkflowTest extends TestCase
         return [
             'customer_id' => $customer->id,
             'template' => 'classic',
+            'document_language' => 'id',
             'issued_at' => '2026-12-09',
             'due_at' => '2026-12-23',
             'payment_terms' => 'Pembayaran dalam 14 hari.',
@@ -167,13 +168,15 @@ class InvoiceWorkflowTest extends TestCase
         $this->customer($admin);
         $this->actingAs($admin)->get(route('invoices.create'))
             ->assertOk()
-            ->assertSee('Rincian barang atau jasa')
+            ->assertSee('Rincian pekerjaan atau jasa')
             ->assertSee('PRATINJAU LANGSUNG')
             ->assertSee('preview-total')
             ->assertSee('editor-tab-preview')
             ->assertSee('NKM Klasik')
             ->assertSee('Modern')
             ->assertSee('Minimalis')
+            ->assertSee('Bahasa dokumen')
+            ->assertSee('Cetak pratinjau')
             ->assertDontSee('Akun staf');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
@@ -201,6 +204,47 @@ class InvoiceWorkflowTest extends TestCase
         $this->put(route('invoices.update', $invoice), $payload)->assertRedirect();
         $this->assertSame(325000, $invoice->fresh()->total);
         $this->assertDatabaseHas('invoice_activities', ['invoice_id' => $invoice->id, 'event' => 'draft_updated']);
+    }
+
+    public function test_purchase_order_and_item_units_are_saved_displayed_and_prefilled_for_editing(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $this->profile();
+        $this->actingAs($admin)->post(route('invoices.store'), $this->invoicePayload($customer, [
+            'purchase_order_number' => 'PO-OPS-2026-001',
+            'items' => [
+                ['description' => 'Pengangkutan material', 'quantity' => '2.5', 'unit' => 'rit', 'unit_price' => '100000'],
+                ['description' => 'Jasa pendukung', 'quantity' => '1', 'unit_price' => '50000'],
+            ],
+        ]))->assertRedirect();
+
+        $invoice = Invoice::query()->firstOrFail();
+        $this->assertSame('PO-OPS-2026-001', $invoice->purchase_order_number);
+        $this->assertSame(['rit', null], $invoice->items()->orderBy('position')->pluck('unit')->all());
+
+        $this->get(route('invoices.edit', $invoice))
+            ->assertOk()
+            ->assertSee('PO-OPS-2026-001')
+            ->assertSee('value="rit"', false);
+        $this->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('PO-OPS-2026-001')
+            ->assertSee('REFERENSI PO / KONTRAK')
+            ->assertSee('Satuan')
+            ->assertSee('rit');
+
+        $this->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice = $invoice->fresh(['items']);
+        $pdfHtml = view('invoices.pdf', [
+            'invoice' => $invoice,
+            'company' => $invoice->company_snapshot->getArrayCopy(),
+            'logoData' => '',
+            'templateName' => $invoice->template,
+        ])->render();
+        $this->assertStringContainsString('PO-OPS-2026-001', $pdfHtml);
+        $this->assertStringContainsString('rit', $pdfHtml);
+        $this->get(route('invoices.pdf', $invoice))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_admin_can_update_company_business_description_and_invoice_history_can_be_filtered_by_dates(): void
@@ -240,13 +284,30 @@ class InvoiceWorkflowTest extends TestCase
 
         $this->post(route('invoices.store'), $this->invoicePayload($customer, ['template' => 'unlisted']))
             ->assertSessionHasErrors('template');
-        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['template' => 'modern']))
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['document_language' => 'fr']))
+            ->assertSessionHasErrors('document_language');
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['template' => 'modern', 'document_language' => 'en']))
             ->assertRedirect();
 
         $invoice = Invoice::query()->firstOrFail();
         $this->assertSame('modern', $invoice->template);
-        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('invoice-template-modern', false);
+        $this->assertSame('en', $invoice->document_language);
+        $this->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('invoice-template-modern', false)
+            ->assertSee('COMMERCIAL INVOICE')
+            ->assertSee('BILL TO')
+            ->assertSee('IDR 175,000');
         $this->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice = $invoice->fresh(['items']);
+        $pdfHtml = view('invoices.pdf', [
+            'invoice' => $invoice,
+            'company' => $invoice->company_snapshot->getArrayCopy(),
+            'logoData' => '',
+            'templateName' => $invoice->template,
+        ])->render();
+        $this->assertStringContainsString('COMMERCIAL INVOICE', $pdfHtml);
+        $this->assertStringContainsString('IDR 175,000', $pdfHtml);
         $this->get(route('invoices.pdf', $invoice))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
@@ -291,6 +352,11 @@ class InvoiceWorkflowTest extends TestCase
         $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('attachment;', $pdf->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('Cetak')->assertSee('Unduh PDF');
+        $this->get(route('invoices.pdf', ['invoice' => $invoice, 'inline' => 1]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'inline; filename=NKM-INV-0001.pdf');
 
         $otherAdmin = $this->user();
         $this->actingAs($otherAdmin)->get(route('invoices.pdf', $invoice))->assertOk();
@@ -355,7 +421,12 @@ class InvoiceWorkflowTest extends TestCase
     {
         $owner = $this->user();
         $customer = $this->customer($owner);
-        $invoice = $this->createIssuedInvoice($owner, $customer, ['template' => 'modern']);
+        $invoice = $this->createIssuedInvoice($owner, $customer, [
+            'template' => 'modern',
+            'document_language' => 'en',
+            'purchase_order_number' => 'PO-OPS-2026-002',
+            'items' => [['description' => 'Jasa konsultasi', 'quantity' => '1', 'unit' => 'jam', 'unit_price' => '100000']],
+        ]);
         $this->post(route('invoices.change-requests.store', $invoice), [
             'type' => 'correction',
             'reason' => 'Alamat pelanggan perlu diperbaiki.',
@@ -373,6 +444,9 @@ class InvoiceWorkflowTest extends TestCase
         $this->assertSame('draft', $replacement->status);
         $this->assertSame($invoice->id, $replacement->replaces_invoice_id);
         $this->assertSame('modern', $replacement->template);
+        $this->assertSame('en', $replacement->document_language);
+        $this->assertSame('PO-OPS-2026-002', $replacement->purchase_order_number);
+        $this->assertSame('jam', $replacement->items()->firstOrFail()->unit);
         $this->put(route('invoices.update', $replacement), $this->invoicePayload($customer, [
             'items' => [['description' => 'Jasa konsultasi', 'quantity' => '1', 'unit_price' => '90000']],
         ]))->assertRedirect();

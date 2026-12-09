@@ -5,8 +5,8 @@ namespace App\Services;
 class InvoiceCalculator
 {
     /**
-     * @param  array<int, array{description: string, quantity: string|int|float, unit_price: int|string}>  $items
-     * @return array{subtotal: int, items: array<int, array{description: string, quantity: string|int|float, unit_price: int, line_total: int, position: int}>}
+     * @param  array<int, array{description: string, quantity: string|int|float, unit?: string|null, unit_price: int|string}>  $items
+     * @return array{subtotal: int, items: array<int, array{description: string, quantity: string|int|float, unit: string|null, unit_price: int, line_total: int, position: int}>}
      */
     public function calculate(array $items): array
     {
@@ -24,6 +24,7 @@ class InvoiceCalculator
             $calculated[] = [
                 'description' => $item['description'],
                 'quantity' => $quantity,
+                'unit' => $item['unit'] ?? null,
                 'unit_price' => $unitPrice,
                 'line_total' => $lineTotal,
                 'position' => $position,

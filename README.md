@@ -8,11 +8,11 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 - Admin mengelola profil penjual NKM, pelanggan, dan seluruh invoice.
 - Akun Staf lama tidak dapat login; data akun dan invoice historis tetap disimpan.
 - Draft dapat disunting. Penerbitan membuat nomor berurutan global `NKM/INV/0001`, `NKM/INV/0002`, dan seterusnya.
-- Form draft menampilkan pratinjau langsung dan tiga desain yang dapat dipilih (NKM Klasik, Modern, Minimalis); pilihan tersimpan pada invoice dan dipakai konsisten di halaman, PDF, serta draft koreksi.
+- Form draft menampilkan pratinjau langsung, cetak pratinjau, bahasa dokumen Indonesia/English, dan tiga desain yang dapat dipilih (NKM Klasik, Modern, Minimalis); pilihan tersimpan pada invoice dan dipakai konsisten di halaman, PDF, serta draft koreksi. Editor menyediakan referensi PO/kontrak opsional dan satuan item seperti ton, rit, atau jam.
 - Invoice terbit tidak dapat diedit. Koreksi membuat draft pengganti setelah persetujuan Admin; pembatalan memerlukan persetujuan dan alasan. Aktivitas disimpan.
 - Admin dapat mengetik keterangan status pembayaran secara manual; keterlambatan tidak ditentukan otomatis dan setiap perubahan dicatat.
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
-- Unduh PDF langsung dari invoice hanya melalui sesi Admin; tidak ada tautan berbagi publik. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
+- Cetak tersedia melalui tampilan invoice, sedangkan unduh PDF A4 tersedia setelah invoice diterbitkan dan hanya melalui sesi Admin; tidak ada tautan berbagi publik. PDF memuat data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
 - Waktu aplikasi menggunakan `Asia/Jakarta`; tampilan tanggal menggunakan format Indonesia.
 
 ## Menjalankan lokal
@@ -43,10 +43,11 @@ composer check-platform-reqs
 
 1. Masuk dengan akun Admin yang dibuat melalui perintah di atas.
 2. Buka **Profil perusahaan** dan isi nama, alamat, kontak, logo, serta informasi pembayaran.
-3. Tambahkan pelanggan di **Pelanggan**, lalu pilih pelanggan saat membuat invoice.
-4. Simpan draft untuk dilanjutkan nanti. Periksa tanggal, jatuh tempo, kuantitas, harga, syarat, dan catatan.
-5. Terbitkan setelah profil perusahaan dan rincian benar. Invoice terbit mendapat nomor berurutan dan tidak dapat diubah.
-6. Ketik keterangan pembayaran secara manual pada detail invoice bila diperlukan. Unduh PDF atau buka tampilan PDF untuk mencetak. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**; persetujuan koreksi membuat draft pengganti.
+3. Tambahkan pelanggan di **Pelanggan**, lalu pilih pelanggan saat membuat invoice. Masukkan nomor PO/kontrak bila tersedia dan satuan pekerjaan untuk setiap rincian.
+4. Pilih bahasa dokumen (Indonesia atau English), template, dan periksa pratinjau. Cetak pratinjau bila diperlukan; unduh PDF tersedia setelah invoice diterbitkan.
+5. Simpan draft untuk dilanjutkan nanti. Periksa tanggal, jatuh tempo, kuantitas, satuan, harga, syarat, dan catatan.
+6. Terbitkan setelah profil perusahaan dan rincian benar. Invoice terbit mendapat nomor berurutan dan tidak dapat diubah. Pada detail invoice gunakan **Cetak** atau **Unduh PDF**.
+7. Ketik keterangan pembayaran secara manual pada detail invoice bila diperlukan. Tinjau permintaan koreksi/pembatalan pada **Persetujuan**; persetujuan koreksi membuat draft pengganti.
 
 ## Persyaratan dan langkah produksi
 

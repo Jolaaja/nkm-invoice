@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'document' => [
+        'commercial_title' => 'COMMERCIAL INVOICE',
+        'invoice_number' => 'Invoice number',
+        'issue_date' => 'Issue date',
+        'due_date' => 'Due date',
+        'number_assigned_on_issue' => 'Number assigned when issued',
+        'billed_to' => 'BILL TO',
+        'purchase_order' => 'PO / CONTRACT REFERENCE',
+        'description' => 'Description',
+        'quantity' => 'Quantity',
+        'unit' => 'Unit',
+        'unit_price' => 'Unit price',
+        'amount' => 'Amount',
+        'subtotal' => 'Subtotal',
+        'total' => 'Total',
+        'payment_terms' => 'Payment terms',
+        'payment_information' => 'Payment information',
+        'notes' => 'Notes',
+        'thank_you' => 'Thank you for your business.',
+        'page' => 'Page',
+    ],
+];

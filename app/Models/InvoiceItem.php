@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceItem extends Model
 {
-    protected $fillable = ['description', 'quantity', 'unit_price', 'line_total', 'position'];
+    protected $fillable = ['description', 'quantity', 'unit', 'unit_price', 'line_total', 'position'];
 
     protected function casts(): array
     {
