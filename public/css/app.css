@@ -12,6 +12,7 @@
     --mint: #eaf4ef;
     --amber: #996113;
     --red: #a63d39;
+    --focus: #78b49a;
     --shadow: 0 12px 35px rgba(27, 55, 42, .07);
 }
 
@@ -21,7 +22,7 @@ a { color: var(--green); text-decoration: none; }
 a:hover { color: var(--green-dark); text-decoration: underline; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #78b49a; outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 h1, h2, h3, p { margin-top: 0; }
 h1 { font-size: clamp(1.7rem, 3vw, 2.45rem); letter-spacing: -.045em; line-height: 1.18; margin-bottom: .45rem; }
 h2 { font-size: 1.12rem; letter-spacing: -.02em; margin-bottom: .35rem; }
@@ -36,7 +37,7 @@ h3 { font-size: 1rem; margin-bottom: .35rem; }
 .invoice-editor-page .site-header { padding-left: max(24px, calc((100vw - 1540px) / 2)); padding-right: max(24px, calc((100vw - 1540px) / 2)); }
 .brand { align-items: center; color: var(--ink); display: inline-flex; flex: 0 0 auto; gap: 10px; text-decoration: none; }
 .brand:hover { color: var(--ink); text-decoration: none; }
-.brand-mark { align-items: center; background: var(--green); border-radius: 12px; color: white; display: inline-flex; font-family: Georgia, serif; font-size: 1.65rem; height: 43px; justify-content: center; width: 43px; }
+.brand-mark { display: inline-block; flex: 0 0 48px; height: 48px; object-fit: contain; width: 48px; }
 .brand strong, .brand small { display: block; line-height: 1.2; }
 .brand strong { font-size: 1rem; letter-spacing: .07em; }
 .brand small { color: var(--muted); font-size: .58rem; font-weight: 700; letter-spacing: .14em; margin-top: 3px; }
@@ -89,6 +90,7 @@ h3 { font-size: 1rem; margin-bottom: .35rem; }
 .search-bar { align-items: center; display: flex; gap: 10px; margin-bottom: 16px; }
 .search-bar input { flex: 1; }
 .filter-bar select { max-width: 230px; }
+.filter-bar input[type="date"] { flex: 0 1 160px; }
 .table-panel { overflow: hidden; padding: 0; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
@@ -107,6 +109,7 @@ tbody tr:hover { background: #fbfcfb; }
 .pagination nav > div:last-child { display: flex; gap: 4px; }
 .pagination a, .pagination span[aria-current] span, .pagination button { border: 1px solid var(--line); border-radius: 7px; display: inline-block; font-size: .82rem; padding: 5px 9px; }
 .pagination [aria-disabled="true"] span { color: #9ba69f; }
+.invoice-mobile-list { display: none; }
 
 .stack-form { display: flex; flex-direction: column; gap: 10px; }
 .stack-form label, .inline-create-form label, .review-form label { color: #34443b; display: block; font-size: .83rem; font-weight: 750; margin: 3px 0 0; }
@@ -191,6 +194,7 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
 .seller-block h2 { color: var(--green); font-size: 1.12rem; }
 .seller-block p, .bill-to p { color: var(--muted); font-size: .83rem; margin-bottom: 2px; white-space: pre-line; }
 .company-logo-screen { display: block; margin-bottom: 10px; max-height: 56px; max-width: 140px; object-fit: contain; }
+.seller-block .company-description { color: var(--green); font-size: .73rem; font-weight: 750; letter-spacing: .03em; margin-bottom: 7px; }
 .invoice-number-block { display: flex; flex-direction: column; gap: 5px; text-align: right; }
 .invoice-number-block strong { color: var(--green); font-size: 1.25rem; }
 .invoice-number-block .eyebrow { margin-bottom: 0; }
@@ -237,6 +241,17 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
     .account-name { display: none; }
     .page-shell { padding: 28px 18px 45px; }
     .invoice-paper { padding: 34px; }
+    .invoice-list-table { display: none; }
+    .invoice-mobile-list { display: grid; gap: 12px; padding: 14px; }
+    .invoice-mobile-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .invoice-mobile-heading, .invoice-mobile-meta, .invoice-mobile-actions { align-items: center; display: flex; gap: 10px; justify-content: space-between; }
+    .invoice-mobile-heading { align-items: flex-start; }
+    .invoice-mobile-heading > strong { overflow-wrap: anywhere; }
+    .invoice-mobile-customer { font-weight: 700; margin: 13px 0; }
+    .invoice-mobile-meta { align-items: flex-start; border-top: 1px solid var(--line); font-size: .78rem; padding-top: 10px; }
+    .invoice-mobile-meta span { color: var(--muted); display: grid; gap: 3px; }
+    .invoice-mobile-meta strong { color: var(--ink); font-size: .85rem; }
+    .invoice-mobile-actions { justify-content: flex-start; margin-top: 13px; }
 }
 @media (max-width: 1279px) {
     .invoice-workspace { display: block; }
@@ -257,7 +272,7 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
 }
 @media (max-width: 700px) {
     .site-header { flex-wrap: wrap; justify-content: space-between; min-height: 68px; padding: 10px 16px; }
-    .brand-mark { height: 38px; width: 38px; }
+    .brand-mark { flex-basis: 40px; height: 40px; width: 40px; }
     .nav-toggle { display: block; margin-left: auto; }
     .primary-nav { background: white; border-top: 1px solid var(--line); display: none; flex: 0 0 100%; flex-direction: column; align-items: stretch; gap: 0; order: 4; padding-top: 7px; }
     .primary-nav.is-open { display: flex; }
@@ -278,7 +293,8 @@ input::placeholder, textarea::placeholder { color: #9aa59f; }
     .table-panel { padding: 0; }
     .search-bar, .filter-bar { align-items: stretch; flex-wrap: wrap; }
     .search-bar input { flex: 1 1 100%; }
-    .filter-bar select { flex: 1; max-width: none; }
+    .filter-bar select { flex: 1 1 100%; max-width: none; }
+    .filter-bar input[type="date"] { flex: 1 1 calc(50% - 6px); min-width: 0; }
     .table-wrap { overflow: visible; }
     .table-wrap table, .table-wrap tbody { display: block; }
     .table-wrap thead { clip: rect(0,0,0,0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }

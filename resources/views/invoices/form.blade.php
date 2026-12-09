@@ -8,7 +8,7 @@
     $itemRows = old('items');
     $companyLogo = $company?->logo_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($company->logo_path)
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($company->logo_path)
-        : null;
+        : asset('images/nkm-logo-mark.png');
     if (! is_array($itemRows)) {
         $itemRows = $invoice->exists
             ? $invoice->items->map(fn ($item) => ['description' => $item->description, 'quantity' => $item->quantity, 'unit_price' => $item->unit_price])->all()
@@ -84,8 +84,9 @@
             <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
             <header class="invoice-head">
                 <div class="seller-block">
-                    <img id="preview-company-logo" class="company-logo-screen" src="{{ $companyLogo ?? '' }}" alt="Logo perusahaan" @if (! $companyLogo) hidden @endif>
+                    <img id="preview-company-logo" class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
                     <h2 id="preview-company-name">{{ $company?->name ?: 'CV Nadia Karya Mandiri' }}</h2>
+                    <p id="preview-company-business-description" class="company-description">{{ $company?->business_description ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
                     <p id="preview-company-address">{{ $company?->address ?: 'Alamat perusahaan' }}</p>
                     <p id="preview-company-email" @if (! $company?->email) hidden @endif>{{ $company?->email }}</p>
                     <p id="preview-company-phone" @if (! $company?->phone) hidden @endif>{{ $company?->phone }}</p>

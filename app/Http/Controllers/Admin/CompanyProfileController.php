@@ -23,6 +23,7 @@ class CompanyProfileController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
+            'business_description' => ['required', 'string', 'max:500'],
             'address' => ['required', 'string', 'max:2000'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:80'],

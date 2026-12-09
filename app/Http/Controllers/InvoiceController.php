@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 class InvoiceController extends Controller
@@ -23,6 +24,8 @@ class InvoiceController extends Controller
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['draft', 'issued', 'correction_pending', 'cancellation_pending', 'cancelled', 'replaced'])],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
         $search = trim((string) ($validated['q'] ?? ''));
 
@@ -34,6 +37,8 @@ class InvoiceController extends Controller
                     ->orWhereHas('customer', fn (Builder $customerQuery) => $customerQuery->where('name', 'like', '%'.$search.'%'));
             }))
             ->when($validated['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when($validated['from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('issued_at', '>=', $date))
+            ->when($validated['to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('issued_at', '<=', $date))
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
@@ -154,11 +159,14 @@ class InvoiceController extends Controller
                 'updated_at' => now(),
             ]);
 
+            $companySnapshot = $company->only(['name', 'business_description', 'address', 'email', 'phone', 'website', 'logo_path', 'payment_instructions']);
+            $companySnapshot['business_description'] = $company->business_description ?: CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION;
+
             $lockedInvoice->update([
                 'number' => $number,
                 'status' => 'issued',
                 'issued_by' => $request->user()->id,
-                'company_snapshot' => $company->only(['name', 'address', 'email', 'phone', 'website', 'logo_path', 'payment_instructions']),
+                'company_snapshot' => $companySnapshot,
                 'customer_snapshot' => $this->customerSnapshot($lockedInvoice->customer),
                 'published_at' => now(),
             ]);
@@ -230,19 +238,26 @@ class InvoiceController extends Controller
         return $customer->only(['name', 'address', 'email', 'phone']);
     }
 
-    private function logoData(?string $path): ?string
+    private function logoData(?string $path): string
     {
-        if (! $path || ! Storage::disk('public')->exists($path)) {
-            return null;
-        }
+        if ($path && Storage::disk('public')->exists($path)) {
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $mime = match ($extension) {
+                'jpg', 'jpeg' => 'image/jpeg',
+                'webp' => 'image/webp',
+                default => 'image/png',
+            };
+            $contents = Storage::disk('public')->get($path);
+        } else {
+            $defaultLogoPath = public_path('images/nkm-logo-mark.png');
+            $contents = file_get_contents($defaultLogoPath);
 
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $mime = match ($extension) {
-            'jpg', 'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            default => 'image/png',
-        };
-        $contents = Storage::disk('public')->get($path);
+            if ($contents === false) {
+                throw new RuntimeException('Logo default NKM tidak dapat dibaca.');
+            }
+
+            $mime = 'image/png';
+        }
 
         return 'data:'.$mime.';base64,'.base64_encode($contents);
     }

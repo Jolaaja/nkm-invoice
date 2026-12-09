@@ -6,6 +6,9 @@
     @php
         $company = $invoice->company_snapshot?->getArrayCopy() ?? [];
         $customer = $invoice->customer_snapshot?->getArrayCopy() ?? [];
+        $companyLogo = ! empty($company['logo_path']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($company['logo_path'])
+            ? \Illuminate\Support\Facades\Storage::disk('public')->url($company['logo_path'])
+            : asset('images/nkm-logo-mark.png');
         $statusLabels = ['draft' => 'Draft', 'issued' => 'Terbit', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
         $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
         $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
@@ -34,10 +37,9 @@
         <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
         <header class="invoice-head">
             <div class="seller-block">
-                @if (! empty($company['logo_path']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($company['logo_path']))
-                    <img class="company-logo-screen" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($company['logo_path']) }}" alt="Logo perusahaan">
-                @endif
+                <img class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
                 <h2>{{ $company['name'] ?? 'Profil perusahaan belum disimpan' }}</h2>
+                <p class="company-description">{{ ($company['business_description'] ?? null) ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
                 <p>{{ $company['address'] ?? '' }}</p>
                 @if (!empty($company['email']))<p>{{ $company['email'] }}</p>@endif
                 @if (!empty($company['phone']))<p>{{ $company['phone'] }}</p>@endif

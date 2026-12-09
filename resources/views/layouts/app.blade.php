@@ -10,7 +10,7 @@
 <body class="@yield('body-class')">
 <header class="site-header">
     <a class="brand" href="{{ route('dashboard') }}" aria-label="NKM Invoice, beranda">
-        <span class="brand-mark">N</span>
+        <img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt="">
         <span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
     </a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" onclick="document.getElementById('primary-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true')">Menu</button>
@@ -41,6 +41,6 @@
     @endif
     @yield('content')
 </main>
-<footer class="site-footer">CV Nadia Karya Mandiri · Invoice komersial</footer>
+<footer class="site-footer">CV Nadia Karya Mandiri · Operasional Tambang | Keuangan | Logistik · Invoice komersial</footer>
 </body>
 </html>

@@ -37,6 +37,7 @@ class InvoiceWorkflowTest extends TestCase
     {
         return CompanyProfile::query()->create([
             'name' => 'CV Nadia Karya Mandiri',
+            'business_description' => CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION,
             'address' => 'Jakarta, Indonesia',
             'email' => 'nkm@example.test',
             'phone' => '021-5550123',
@@ -172,7 +173,7 @@ class InvoiceWorkflowTest extends TestCase
             ->assertSee('editor-tab-preview');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
-        $this->actingAs($this->user('admin'))->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan');
+        $this->actingAs($this->user('admin'))->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan')->assertSee(CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION);
         $this->get(route('admin.users.index'))->assertOk()->assertSee('Tambahkan staf');
         $this->get(route('admin.change-requests.index'))->assertOk()->assertSee('Tidak ada permintaan tertunda');
     }
@@ -196,6 +197,34 @@ class InvoiceWorkflowTest extends TestCase
         $this->put(route('invoices.update', $invoice), $payload)->assertRedirect();
         $this->assertSame(325000, $invoice->fresh()->total);
         $this->assertDatabaseHas('invoice_activities', ['invoice_id' => $invoice->id, 'event' => 'draft_updated']);
+    }
+
+    public function test_admin_can_update_company_business_description_and_invoice_history_can_be_filtered_by_dates(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->put(route('admin.company.update'), [
+            'name' => 'CV Nadia Karya Mandiri',
+            'business_description' => 'Operasional Tambang | Keuangan | Logistik',
+            'address' => 'Jakarta, Indonesia',
+            'email' => 'nkm@example.test',
+            'phone' => '021-5550123',
+            'payment_instructions' => 'Transfer ke rekening NKM.',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('company_profiles', [
+            'business_description' => 'Operasional Tambang | Keuangan | Logistik',
+        ]);
+
+        $staff = $this->user();
+        $customer = $this->customer($staff);
+        $this->actingAs($staff);
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['issued_at' => '2026-12-09']))->assertRedirect();
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['issued_at' => '2026-12-10']))->assertRedirect();
+
+        $this->get(route('invoices.index', ['from' => '2026-12-10', 'to' => '2026-12-10']))
+            ->assertOk()
+            ->assertSee('Draft #2')
+            ->assertDontSee('Draft #1')
+            ->assertSee('invoice-mobile-list');
     }
 
     public function test_staff_cannot_use_another_staffs_customer_or_invoice(): void
@@ -225,6 +254,7 @@ class InvoiceWorkflowTest extends TestCase
             $this->post(route('invoices.issue', $invoice))->assertRedirect();
             $this->assertSame($expectedNumber, $invoice->fresh()->number);
             $this->assertSame($profile->name, $invoice->fresh()->company_snapshot['name']);
+            $this->assertSame(CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION, $invoice->fresh()->company_snapshot['business_description']);
             $this->assertSame('issued', $invoice->fresh()->status);
         }
     }

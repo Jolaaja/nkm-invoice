@@ -9,7 +9,7 @@
 <body class="auth-page">
 <main class="auth-card">
     <a class="brand auth-brand" href="{{ route('login') }}">
-        <span class="brand-mark">N</span><span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
+        <img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt=""><span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
     </a>
     <p class="eyebrow">PORTAL STAF</p>
     <h1>Selamat datang kembali</h1>
