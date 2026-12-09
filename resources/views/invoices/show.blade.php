@@ -1,0 +1,90 @@
+@extends('layouts.app')
+
+@section('title', $invoice->number ?: 'Draft invoice')
+
+@section('content')
+    @php
+        $company = $invoice->company_snapshot?->getArrayCopy() ?? [];
+        $customer = $invoice->customer_snapshot?->getArrayCopy() ?? [];
+        $statusLabels = ['draft' => 'Draft', 'issued' => 'Terbit', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
+        $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
+        $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
+    @endphp
+    <div class="page-heading compact-heading no-print">
+        <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Draft #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
+        <div class="heading-actions">
+            <span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span>
+            @can('update', $invoice)<a class="button button-secondary" href="{{ route('invoices.edit', $invoice) }}">Ubah draft</a>@endcan
+            @if ($invoice->number)
+                <a class="button button-secondary" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>
+                <a class="button button-primary" href="{{ route('invoices.pdf', ['invoice' => $invoice, 'inline' => 1]) }}" target="_blank" rel="noopener">Cetak / buka PDF</a>
+            @endif
+            @can('issue', $invoice)
+                <form method="POST" action="{{ route('invoices.issue', $invoice) }}" onsubmit="return confirm('Terbitkan invoice ini? Setelah diterbitkan, isi invoice tidak dapat diedit.');">@csrf<button class="button button-primary" type="submit">Terbitkan invoice</button></form>
+            @endcan
+        </div>
+    </div>
+    @if ($invoice->status === 'draft')
+        <div class="alert alert-warning no-print"><strong>Masih berupa draft.</strong> Data dapat diubah sampai invoice diterbitkan.</div>
+    @endif
+    @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
+        <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
+    @endif
+    <article class="invoice-paper invoice-document">
+        <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
+        <header class="invoice-head">
+            <div class="seller-block">
+                @if (! empty($company['logo_path']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($company['logo_path']))
+                    <img class="company-logo-screen" src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($company['logo_path']) }}" alt="Logo perusahaan">
+                @endif
+                <h2>{{ $company['name'] ?? 'Profil perusahaan belum disimpan' }}</h2>
+                <p>{{ $company['address'] ?? '' }}</p>
+                @if (!empty($company['email']))<p>{{ $company['email'] }}</p>@endif
+                @if (!empty($company['phone']))<p>{{ $company['phone'] }}</p>@endif
+                @if (!empty($company['website']))<p>{{ $company['website'] }}</p>@endif
+            </div>
+            <div class="invoice-number-block"><span class="eyebrow">NOMOR INVOICE</span><strong>{{ $invoice->number ?: 'DRAFT' }}</strong><span class="muted">Tanggal: {{ $invoice->issued_at->format('d/m/Y') }}</span>@if ($invoice->due_at)<span class="muted">Jatuh tempo: {{ $invoice->due_at->format('d/m/Y') }}</span>@endif</div>
+        </header>
+        <section class="bill-to"><span class="eyebrow">DITAGIHKAN KEPADA</span><h3>{{ $customer['name'] ?? $invoice->customer->name }}</h3>@if (!empty($customer['address']))<p>{!! nl2br(e($customer['address'])) !!}</p>@endif @if (!empty($customer['email']))<p>{{ $customer['email'] }}</p>@endif @if (!empty($customer['phone']))<p>{{ $customer['phone'] }}</p>@endif</section>
+        <div class="invoice-lines"><table>
+            <thead><tr><th>Deskripsi</th><th class="number-cell">Kuantitas</th><th class="number-cell">Harga satuan</th><th class="number-cell">Jumlah</th></tr></thead>
+            <tbody>@foreach ($invoice->items as $item)
+                <tr><td>{{ $item->description }}</td><td class="number-cell">{{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</td><td class="number-cell">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td><td class="number-cell">Rp {{ number_format($item->line_total, 0, ',', '.') }}</td></tr>
+            @endforeach</tbody>
+        </table></div>
+        <div class="invoice-total"><div class="total-row"><span>Subtotal</span><strong>Rp {{ number_format($invoice->subtotal, 0, ',', '.') }}</strong></div><div class="total-row grand-total"><span>Total</span><strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></div></div>
+        @if ($invoice->payment_terms || !empty($company['payment_instructions']) || $invoice->notes)
+            <section class="invoice-notes">
+                @if ($invoice->payment_terms)<h4>Syarat pembayaran</h4><p>{!! nl2br(e($invoice->payment_terms)) !!}</p>@endif
+                @if (!empty($company['payment_instructions']))<h4>Informasi pembayaran</h4><p>{!! nl2br(e($company['payment_instructions'])) !!}</p>@endif
+                @if ($invoice->notes)<h4>Catatan</h4><p>{!! nl2br(e($invoice->notes)) !!}</p>@endif
+            </section>
+        @endif
+        <footer class="invoice-footer"><span>Terima kasih atas kepercayaan Anda.</span><span>{{ $invoice->number ?: 'Draft' }} · NKM</span></footer>
+    </article>
+    @if ($invoice->status === 'issued' && (auth()->user()->isAdmin() || $invoice->created_by === auth()->id()))
+        <section class="panel request-panel no-print">
+            <div><p class="eyebrow">PERUBAHAN DOKUMEN</p><h2>Ajukan koreksi atau pembatalan</h2><p class="muted">Invoice terbit tidak diedit. Admin meninjau permintaan dan seluruh keputusan tercatat.</p></div>
+            <form method="POST" action="{{ route('invoices.change-requests.store', $invoice) }}" class="stack-form">
+                @csrf
+                <label for="type">Jenis permintaan</label><select id="type" name="type"><option value="correction">Koreksi (membuat draft pengganti)</option><option value="cancellation">Pembatalan</option></select>
+                <label for="reason">Alasan <span class="required">*</span></label><textarea id="reason" name="reason" rows="3" minlength="10" maxlength="2000" required>{{ old('reason') }}</textarea>
+                <button class="button button-secondary" type="submit">Kirim permintaan ke Admin</button>
+            </form>
+        </section>
+    @endif
+    @if ($invoice->changeRequests->isNotEmpty())
+        <section class="panel no-print"><h2>Riwayat permintaan</h2><div class="activity-list">
+            @foreach ($invoice->changeRequests as $changeRequest)
+                <div class="activity-row"><strong>{{ $changeLabels[$changeRequest->type] ?? $changeRequest->type }} · {{ $changeLabels[$changeRequest->status] ?? $changeRequest->status }}</strong><span>{{ $changeRequest->reason }}</span><small>Diajukan oleh {{ $changeRequest->requester->name }} · {{ $changeRequest->created_at->format('d/m/Y H:i') }}@if ($changeRequest->decider) · Diputuskan oleh {{ $changeRequest->decider->name }}@endif</small>
+                    @if ($changeRequest->replacement_draft_id)<a class="text-link" href="{{ route('invoices.show', $changeRequest->replacement_draft_id) }}">Buka draft pengganti</a>@endif
+                </div>
+            @endforeach
+        </div></section>
+    @endif
+    <section class="panel no-print"><h2>Aktivitas invoice</h2><div class="activity-list">
+        @foreach ($invoice->activities as $activity)
+            <div class="activity-row"><strong>{{ $activityLabels[$activity->event] ?? str_replace('_', ' ', ucfirst($activity->event)) }}</strong><span>{{ $activity->reason ?: '' }}</span><small>{{ $activity->actor->name }} · {{ $activity->created_at->format('d/m/Y H:i') }}</small></div>
+        @endforeach
+    </div></section>
+@endsection
