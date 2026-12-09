@@ -45,13 +45,19 @@
             <a class="editor-back-link" href="{{ route('invoices.index') }}">← Kembali ke daftar invoice</a>
             <p class="eyebrow">PEMBUATAN INVOICE NKM</p>
             <h1>{{ $invoice->exists ? 'Lanjutkan invoice' : 'Buat invoice baru' }}</h1>
-            <p class="muted">Isi informasi invoice dan periksa tampilannya sebelum diterbitkan.</p>
+            <p class="muted">Isi pelanggan dan rincian tagihan, simpan sebagai draft, lalu terbitkan setelah diperiksa.</p>
         </div>
         <div class="heading-actions">
             <span class="status status-draft">{{ $invoice->exists ? 'Belum diterbitkan' : 'Invoice baru' }}</span>
-            <button class="button button-primary editor-save-button" type="submit" form="invoice-editor-form">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sementara' }}</button>
         </div>
     </div>
+    <nav class="invoice-flow" aria-label="Langkah pembuatan invoice">
+        <a href="#customer-section"><span>1</span><span><strong>Pelanggan</strong><small>Nama dan tanggal</small></span></a>
+        <span class="invoice-flow-line" aria-hidden="true"></span>
+        <a href="#items-section"><span>2</span><span><strong>Tagihan</strong><small>Barang atau jasa</small></span></a>
+        <span class="invoice-flow-line" aria-hidden="true"></span>
+        <a href="#invoice-review-panel" data-preview-step><span>3</span><span><strong>Periksa</strong><small>Preview dan simpan</small></span></a>
+    </nav>
     <div class="editor-view-toggle" role="tablist" aria-label="Tampilan editor invoice">
         <button id="editor-tab-form" class="button button-secondary is-active" type="button" role="tab" aria-selected="true" aria-controls="invoice-editor-form">Form invoice</button>
         <button id="editor-tab-preview" class="button button-quiet" type="button" role="tab" aria-selected="false" aria-controls="invoice-preview-panel">Pratinjau</button>
@@ -60,8 +66,8 @@
     <form id="invoice-editor-form" method="POST" action="{{ $invoice->exists ? route('invoices.update', $invoice) : route('invoices.store') }}" class="stack-form invoice-form">
         @csrf
         @if ($invoice->exists) @method('PUT') @endif
-        <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">01</span><div><h2>Informasi perusahaan</h2><p class="muted">Informasi ini diatur Admin dan akan dicantumkan pada invoice.</p></div></div>
+        <section class="panel form-panel seller-summary-panel">
+            <div class="section-title"><div><h2>Informasi penerbit</h2><p class="muted">Profil ini akan dicantumkan pada dokumen invoice.</p></div></div>
             @if ($company)
                 <div class="seller-summary">
                     <img src="{{ $companyLogo }}" alt="Logo {{ $company->name }}">
@@ -77,8 +83,8 @@
                 <div class="alert alert-warning">Profil perusahaan belum diatur. Lengkapi profil sebelum menerbitkan invoice. <a href="{{ route('admin.company.edit') }}">Buka profil perusahaan</a></div>
             @endif
         </section>
-        <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">02</span><div><h2>Informasi pelanggan dan tanggal</h2><p class="muted">Ketik informasi pelanggan untuk invoice ini, lalu periksa tanggal penerbitan dan batas pembayaran.</p></div></div>
+        <section class="panel form-panel" id="customer-section">
+            <div class="section-title"><span class="section-number">01</span><div><h2>Pelanggan dan tanggal</h2><p class="muted">Isi siapa yang menerima tagihan dan kapan invoice berlaku.</p></div></div>
             <div class="form-grid form-grid-three">
                 <div class="field-span-two"><label for="customer_name">Nama pelanggan atau perusahaan <span class="required">*</span></label><input id="customer_name" name="customer_name" type="text" maxlength="255" value="{{ old('customer_name', $customerSnapshot['name'] ?? $invoice->customer?->name) }}" autocomplete="organization" required></div>
                 <div><label for="customer_email">Email pelanggan</label><input id="customer_email" name="customer_email" type="email" maxlength="255" value="{{ old('customer_email', $customerSnapshot['email'] ?? $invoice->customer?->email) }}" autocomplete="email"></div>
@@ -89,8 +95,8 @@
                 <div class="field-span-two"><label for="purchase_order_number">Referensi tambahan (opsional)</label><input id="purchase_order_number" name="purchase_order_number" type="text" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Ketik nomor kontrak atau keterangan lain"><span class="field-help">Isi sendiri jika diperlukan; tidak ada daftar pesanan atau pilihan otomatis.</span></div>
             </div>
         </section>
-        <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">03</span><div><h2>Rincian barang atau jasa</h2><p class="muted">Cantumkan satuan, misalnya ton, rit, jam, atau hari. Total dihitung ulang saat disimpan.</p></div></div>
+        <section class="panel form-panel" id="items-section">
+            <div class="section-title"><span class="section-number">02</span><div><h2>Rincian tagihan</h2><p class="muted">Tambahkan barang atau jasa. Isi jumlah dan harga; total setiap baris dihitung otomatis.</p></div></div>
             <div id="invoice-items" class="invoice-items">
                 @foreach ($itemRows as $index => $item)
                     <div class="item-row" data-item-row>
@@ -113,12 +119,13 @@
             <div class="total-preview"><span>Perkiraan total <small>(dihitung ulang di server)</small></span><strong id="invoice-total">Rp 0</strong></div>
         </section>
         <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">04</span><div><h2>Syarat dan catatan</h2><p class="muted">Informasi tambahan yang dicantumkan pada dokumen invoice.</p></div></div>
+            <div class="section-title"><div><h2>Catatan tambahan <span class="optional-label">Opsional</span></h2><p class="muted">Isi jika ada syarat pembayaran atau pesan khusus untuk pelanggan.</p></div></div>
             <label for="payment_terms">Syarat pembayaran</label><textarea id="payment_terms" name="payment_terms" rows="2" maxlength="1000">{{ old('payment_terms', $invoice->payment_terms) }}</textarea>
             <label for="notes">Catatan</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $invoice->notes) }}</textarea>
         </section>
-        <section class="panel form-panel template-picker-panel">
-            <div class="section-title"><span class="section-number">05</span><div><h2>Atur jenis, tampilan, dan bahasa</h2><p class="muted">Semua pilihan tersimpan dan digunakan pada invoice yang diterbitkan.</p></div></div>
+        <details class="panel form-panel template-picker-panel document-settings" @if ($errors->hasAny(['invoice_category', 'document_language', 'template'])) open @endif>
+            <summary><span><strong>Pengaturan dokumen</strong><small>Jenis invoice, bahasa, dan desain</small></span><span class="settings-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="section-title"><div><h2>Sesuaikan dokumen</h2><p class="muted">Pilihan ini opsional. Pengaturan bawaan sudah siap digunakan.</p></div></div>
             <div class="document-settings-grid">
                 <div class="document-language-field">
                     <label for="invoice_category">Jenis invoice</label>
@@ -157,11 +164,11 @@
                     @endforeach
                 </div>
             </fieldset>
-        </section>
-        <div class="form-actions sticky-actions invoice-editor-mobile-actions"><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sementara' }}</button></div>
+        </details>
+        <div class="form-actions sticky-actions invoice-editor-mobile-actions" id="invoice-review"><div class="save-hint"><strong>{{ $invoice->exists ? 'Perubahan belum tersimpan' : 'Simpan dulu sebagai draft' }}</strong><span>Invoice baru diterbitkan dari halaman berikutnya setelah Anda periksa.</span></div><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan draft' }}</button></div>
     </form>
     <aside id="invoice-preview-panel" class="panel live-preview-panel" role="tabpanel" aria-labelledby="editor-tab-preview">
-        <div class="live-preview-toolbar">
+        <div class="live-preview-toolbar" id="invoice-review-panel">
             <div><p class="eyebrow">PRATINJAU LANGSUNG</p><h2>Dokumen invoice</h2><p class="muted">Perubahan pada form akan tampil di sini.</p></div>
             <span class="status status-draft">Pratinjau</span>
         </div>
@@ -219,7 +226,7 @@
         <p class="preview-footnote">Nilai pratinjau adalah perkiraan; server menghitung ulang saat menyimpan. Cetak tersedia di sini, sedangkan unduh PDF tersedia setelah invoice diterbitkan.</p>
         <button id="print-invoice-preview" class="button button-secondary preview-print-button" type="button">Cetak pratinjau</button>
         <button class="button button-secondary preview-back-button" type="button">Kembali ke form</button>
-        <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">Simpan sementara</button>
+        <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan draft' }}</button>
     </aside>
     </div>
     <script>
@@ -375,6 +382,11 @@
                 formTab.classList.toggle('is-active', !showPreview);
                 previewTab.classList.toggle('is-active', showPreview);
             };
+            document.querySelector('[data-preview-step]').addEventListener('click', () => {
+                if (window.matchMedia('(max-width: 1279px)').matches) {
+                    selectView('preview');
+                }
+            });
             formTab.addEventListener('click', () => selectView('form'));
             previewTab.addEventListener('click', () => selectView('preview'));
             document.querySelector('.preview-back-button').addEventListener('click', () => selectView('form'));

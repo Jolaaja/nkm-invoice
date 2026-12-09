@@ -40,7 +40,7 @@
         </div>
     </div>
     @if ($invoice->status === 'draft')
-        <div class="alert alert-warning no-print"><strong>Invoice ini belum diterbitkan.</strong> Anda masih dapat mengubah informasinya.</div>
+        <div class="alert alert-warning draft-next-step no-print"><div><strong>Langkah berikutnya: periksa lalu terbitkan.</strong><p>Draft ini belum memiliki nomor resmi dan belum dikirim ke pelanggan. Pastikan nama, tanggal, dan total sudah benar. Setelah diterbitkan, isi invoice terkunci.</p></div>@can('issue', $invoice)<a class="button button-primary" href="#invoice-document">Periksa invoice</a>@endcan</div>
     @endif
     @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
         <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
@@ -62,7 +62,7 @@
             </form>
         </section>
     @endif
-    <article class="invoice-paper invoice-document invoice-template-{{ $templateName }}" lang="{{ $documentLanguage }}">
+    <article id="invoice-document" class="invoice-paper invoice-document invoice-template-{{ $templateName }}" lang="{{ $documentLanguage }}">
         <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>{{ $documentLabels['commercial_title'] }}</span></div>
         <header class="invoice-head">
             <div class="seller-block">
