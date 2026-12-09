@@ -49,7 +49,7 @@ class InvoiceController extends Controller
     public function create(Request $request): View
     {
         return view('invoices.form', [
-            'invoice' => new Invoice(['issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
+            'invoice' => new Invoice(['template' => 'classic', 'issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
             'customers' => $this->visibleCustomers($request)->orderBy('name')->get(),
             'company' => CompanyProfile::query()->first(),
         ]);
@@ -65,6 +65,7 @@ class InvoiceController extends Controller
             $invoice = Invoice::query()->create([
                 'created_by' => $request->user()->id,
                 'customer_id' => $customer->id,
+                'template' => $validated['template'],
                 'issued_at' => $validated['issued_at'],
                 'due_at' => $validated['due_at'] ?? null,
                 'payment_terms' => $validated['payment_terms'] ?? null,
@@ -120,6 +121,7 @@ class InvoiceController extends Controller
 
             $lockedInvoice->update([
                 'customer_id' => $customer->id,
+                'template' => $validated['template'],
                 'issued_at' => $validated['issued_at'],
                 'due_at' => $validated['due_at'] ?? null,
                 'payment_terms' => $validated['payment_terms'] ?? null,
@@ -200,7 +202,8 @@ class InvoiceController extends Controller
 
         $company = $invoice->company_snapshot->getArrayCopy();
         $logoData = $this->logoData($company['logo_path'] ?? null);
-        $pdf = Pdf::loadView('invoices.pdf', compact('invoice', 'company', 'logoData'))
+        $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
+        $pdf = Pdf::loadView('invoices.pdf', compact('invoice', 'company', 'logoData', 'templateName'))
             ->setPaper('a4', 'portrait');
         $filename = preg_replace('/[^A-Za-z0-9-]/', '-', $invoice->number).'.pdf';
 
@@ -211,6 +214,7 @@ class InvoiceController extends Controller
     {
         return $request->validate([
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'template' => ['required', Rule::in(['classic', 'modern', 'minimal'])],
             'issued_at' => ['required', 'date'],
             'due_at' => ['nullable', 'date', 'after_or_equal:issued_at'],
             'payment_terms' => ['nullable', 'string', 'max:1000'],

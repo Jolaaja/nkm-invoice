@@ -8,7 +8,7 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 - Admin mengelola profil penjual NKM, pelanggan, dan seluruh invoice.
 - Akun Staf lama tidak dapat login; data akun dan invoice historis tetap disimpan.
 - Draft dapat disunting. Penerbitan membuat nomor berurutan global `NKM/INV/0001`, `NKM/INV/0002`, dan seterusnya.
-- Form draft menampilkan pratinjau invoice langsung yang mengikuti pilihan pelanggan, tanggal, rincian item, dan catatan; pada layar kecil tersedia tampilan Form/Pratinjau.
+- Form draft menampilkan pratinjau langsung dan tiga desain yang dapat dipilih (NKM Klasik, Modern, Minimalis); pilihan tersimpan pada invoice dan dipakai konsisten di halaman, PDF, serta draft koreksi.
 - Invoice terbit tidak dapat diedit. Koreksi membuat draft pengganti setelah persetujuan Admin; pembatalan memerlukan persetujuan dan alasan. Aktivitas disimpan.
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
 - Unduh dan tampilan PDF hanya melalui sesi Admin. PDF A4 memiliki data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.

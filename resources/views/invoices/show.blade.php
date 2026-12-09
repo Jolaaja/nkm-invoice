@@ -9,6 +9,7 @@
         $companyLogo = ! empty($company['logo_path']) && \Illuminate\Support\Facades\Storage::disk('public')->exists($company['logo_path'])
             ? \Illuminate\Support\Facades\Storage::disk('public')->url($company['logo_path'])
             : asset('images/nkm-logo-mark.png');
+        $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
         $statusLabels = ['draft' => 'Draft', 'issued' => 'Terbit', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
         $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
         $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
@@ -33,7 +34,7 @@
     @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
         <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
     @endif
-    <article class="invoice-paper invoice-document">
+    <article class="invoice-paper invoice-document invoice-template-{{ $templateName }}">
         <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
         <header class="invoice-head">
             <div class="seller-block">

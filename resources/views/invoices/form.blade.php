@@ -6,6 +6,15 @@
 
 @php
     $itemRows = old('items');
+    $templateOptions = [
+        'classic' => ['title' => 'NKM Klasik', 'description' => 'Hijau identitas dengan tabel tegas.'],
+        'modern' => ['title' => 'Modern', 'description' => 'Aksen garis dan ruang yang lapang.'],
+        'minimal' => ['title' => 'Minimalis', 'description' => 'Monokrom, ringan, dan hemat tinta.'],
+    ];
+    $selectedTemplate = old('template', $invoice->template ?: 'classic');
+    if (! is_string($selectedTemplate) || ! array_key_exists($selectedTemplate, $templateOptions)) {
+        $selectedTemplate = 'classic';
+    }
     $companyLogo = $company?->logo_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($company->logo_path)
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($company->logo_path)
         : asset('images/nkm-logo-mark.png');
@@ -68,6 +77,28 @@
             <label for="payment_terms">Syarat pembayaran</label><textarea id="payment_terms" name="payment_terms" rows="2" maxlength="1000">{{ old('payment_terms', $invoice->payment_terms) }}</textarea>
             <label for="notes">Catatan</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $invoice->notes) }}</textarea>
         </section>
+        <section class="panel form-panel template-picker-panel">
+            <div class="section-title"><span class="section-number">04</span><div><h2>Pilih desain invoice</h2><p class="muted">Template tersimpan pada draft dan tetap digunakan setelah invoice diterbitkan.</p></div></div>
+            <fieldset class="template-picker">
+                <legend class="sr-only">Pilihan desain invoice</legend>
+                <div class="template-options">
+                    @foreach ($templateOptions as $value => $option)
+                        <label class="template-option">
+                            <input type="radio" name="template" value="{{ $value }}" @checked($selectedTemplate === $value) required>
+                            <span class="template-card">
+                                <span class="template-preview template-preview--{{ $value }}" aria-hidden="true">
+                                    <span class="template-preview-top"></span>
+                                    <span class="template-preview-lines"><i></i><i></i><i></i></span>
+                                    <span class="template-preview-table"></span>
+                                </span>
+                                <span class="template-card-copy"><strong>{{ $option['title'] }}</strong><small>{{ $option['description'] }}</small></span>
+                                <span class="template-choice-mark">Dipilih</span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+            </fieldset>
+        </section>
         <div class="form-actions sticky-actions"><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">Simpan sebagai draft</button></div>
     </form>
     <aside id="invoice-preview-panel" class="panel live-preview-panel" role="tabpanel" aria-labelledby="editor-tab-preview">
@@ -80,7 +111,7 @@
                 Profil perusahaan belum diatur; bagian penjual akan tampil setelah Admin melengkapinya.
             </div>
         @endunless
-        <article class="invoice-paper live-invoice-paper" aria-label="Pratinjau dokumen invoice">
+        <article class="invoice-paper live-invoice-paper invoice-template-{{ $selectedTemplate }}" data-template="{{ $selectedTemplate }}" aria-label="Pratinjau dokumen invoice">
             <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
             <header class="invoice-head">
                 <div class="seller-block">
@@ -135,8 +166,17 @@
             const template = document.getElementById('item-template');
             const total = document.getElementById('invoice-total');
             const previewItems = document.getElementById('preview-items');
+            const previewPaper = document.querySelector('.live-invoice-paper');
+            const availableTemplates = ['classic', 'modern', 'minimal'];
             const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
             const format = (amount) => currency.format(Math.round(amount));
+            const applyTemplate = () => {
+                const selectedTemplate = document.querySelector('input[name="template"]:checked')?.value;
+                const templateName = availableTemplates.includes(selectedTemplate) ? selectedTemplate : 'classic';
+                previewPaper.classList.remove(...availableTemplates.map((name) => `invoice-template-${name}`));
+                previewPaper.classList.add(`invoice-template-${templateName}`);
+                previewPaper.dataset.template = templateName;
+            };
             const setText = (selector, value, fallback = '—') => {
                 document.querySelector(selector).textContent = value?.trim() || fallback;
             };
@@ -212,11 +252,15 @@
                 recalculate();
             });
             document.getElementById('invoice-editor-form').addEventListener('input', recalculate);
-            document.getElementById('invoice-editor-form').addEventListener('change', recalculate);
+            document.getElementById('invoice-editor-form').addEventListener('change', () => {
+                recalculate();
+                applyTemplate();
+            });
             list.addEventListener('click', (event) => {
                 if (event.target.closest('.remove-item') && list.querySelectorAll('[data-item-row]').length > 1) {
                     event.target.closest('[data-item-row]').remove();
                     recalculate();
+                    applyTemplate();
                 }
             });
 

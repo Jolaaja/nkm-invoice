@@ -12,6 +12,7 @@ class Invoice extends Model
     protected $fillable = [
         'number',
         'status',
+        'template',
         'created_by',
         'issued_by',
         'customer_id',

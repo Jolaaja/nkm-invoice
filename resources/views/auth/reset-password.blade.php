@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="id">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kata sandi baru · NKM Invoice</title><link rel="stylesheet" href="{{ asset('css/app.css') }}"></head>
-<body class="auth-page"><main class="auth-card">
-    <a class="brand auth-brand" href="{{ route('login') }}"><span class="brand-mark">N</span><span><strong>NKM</strong><small>INVOICE OFFICE</small></span></a>
-    <p class="eyebrow">PEMULIHAN AKUN</p><h1>Buat kata sandi baru</h1>
+<body class="auth-page"><main class="auth-card auth-card-standalone">
+    <a class="brand auth-brand" href="{{ route('login') }}"><img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt=""><span><strong>NKM</strong><small>INVOICE OFFICE</small></span></a>
+    <p class="eyebrow">PEMULIHAN ADMIN</p><h1>Buat kata sandi baru</h1>
     @if ($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
     <form method="POST" action="{{ route('password.update') }}" class="stack-form">
         @csrf<input type="hidden" name="token" value="{{ $token }}">

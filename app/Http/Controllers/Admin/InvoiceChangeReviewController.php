@@ -42,6 +42,7 @@ class InvoiceChangeReviewController extends Controller
                 $replacementDraft = Invoice::query()->create([
                     'created_by' => $invoice->created_by,
                     'customer_id' => $invoice->customer_id,
+                    'template' => $invoice->template,
                     'replaces_invoice_id' => $invoice->id,
                     'issued_at' => $invoice->issued_at,
                     'due_at' => $invoice->due_at,

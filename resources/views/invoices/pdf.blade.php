@@ -30,9 +30,16 @@
         .notes h3 { font-size: 9pt; margin: 10px 0 3px; }
         .footer { background: white; border-top: 1px solid #dfe6e2; bottom: -16mm; color: #6b7771; font-size: 8pt; left: 0; padding-top: 7px; position: fixed; right: 0; }
         .page-number:after { content: counter(page); }
+        .invoice-template-modern .topline { border-bottom-width: 3px; letter-spacing: 1.5px; }
+        .invoice-template-modern .bill { background: #fff; border-left: 4px solid #176247; padding-left: 16px; }
+        .invoice-template-modern th { background: #eaf4ef; color: #104c36; }
+        .invoice-template-minimal .topline { border-bottom: 1px solid #dfe6e2; color: #18251f; }
+        .invoice-template-minimal .bill { background: #fff; border: 1px solid #e2e9e5; }
+        .invoice-template-minimal th { background: #fff; border-bottom: 2px solid #176247; color: #176247; }
+        .invoice-template-minimal .grand td { border-color: #18251f; color: #18251f; }
     </style>
 </head>
-<body>
+<body class="invoice-template-{{ $templateName }}">
     <div class="topline"><span>CV NADIA KARYA MANDIRI</span><span>INVOICE KOMERSIAL</span></div>
     <div class="head">
         <div class="seller">

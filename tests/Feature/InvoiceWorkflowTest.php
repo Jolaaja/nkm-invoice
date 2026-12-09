@@ -49,6 +49,7 @@ class InvoiceWorkflowTest extends TestCase
     {
         return [
             'customer_id' => $customer->id,
+            'template' => 'classic',
             'issued_at' => '2026-12-09',
             'due_at' => '2026-12-23',
             'payment_terms' => 'Pembayaran dalam 14 hari.',
@@ -61,11 +62,11 @@ class InvoiceWorkflowTest extends TestCase
         ];
     }
 
-    private function createIssuedInvoice(User $owner, Customer $customer): Invoice
+    private function createIssuedInvoice(User $owner, Customer $customer, array $overrides = []): Invoice
     {
         $this->profile();
         $this->actingAs($owner)
-            ->post(route('invoices.store'), $this->invoicePayload($customer))
+            ->post(route('invoices.store'), $this->invoicePayload($customer, $overrides))
             ->assertRedirect();
         $invoice = Invoice::query()->latest('id')->firstOrFail();
         $this->post(route('invoices.issue', $invoice))->assertRedirect();
@@ -170,6 +171,9 @@ class InvoiceWorkflowTest extends TestCase
             ->assertSee('PRATINJAU LANGSUNG')
             ->assertSee('preview-total')
             ->assertSee('editor-tab-preview')
+            ->assertSee('NKM Klasik')
+            ->assertSee('Modern')
+            ->assertSee('Minimalis')
             ->assertDontSee('Akun staf');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
@@ -227,6 +231,25 @@ class InvoiceWorkflowTest extends TestCase
             ->assertSee('invoice-mobile-list');
     }
 
+    public function test_invoice_template_is_validated_saved_and_used_by_invoice_and_pdf_views(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $this->profile();
+        $this->actingAs($admin);
+
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['template' => 'unlisted']))
+            ->assertSessionHasErrors('template');
+        $this->post(route('invoices.store'), $this->invoicePayload($customer, ['template' => 'modern']))
+            ->assertRedirect();
+
+        $invoice = Invoice::query()->firstOrFail();
+        $this->assertSame('modern', $invoice->template);
+        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('invoice-template-modern', false);
+        $this->post(route('invoices.issue', $invoice))->assertRedirect();
+        $this->get(route('invoices.pdf', $invoice))->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
     public function test_admin_can_access_invoices_created_by_another_admin(): void
     {
         $owner = $this->user();
@@ -276,7 +299,7 @@ class InvoiceWorkflowTest extends TestCase
     {
         $owner = $this->user();
         $customer = $this->customer($owner);
-        $invoice = $this->createIssuedInvoice($owner, $customer);
+        $invoice = $this->createIssuedInvoice($owner, $customer, ['template' => 'modern']);
         $this->post(route('invoices.change-requests.store', $invoice), [
             'type' => 'correction',
             'reason' => 'Alamat pelanggan perlu diperbaiki.',
@@ -293,6 +316,7 @@ class InvoiceWorkflowTest extends TestCase
         $replacement = Invoice::query()->findOrFail($changeRequest->fresh()->replacement_draft_id);
         $this->assertSame('draft', $replacement->status);
         $this->assertSame($invoice->id, $replacement->replaces_invoice_id);
+        $this->assertSame('modern', $replacement->template);
         $this->put(route('invoices.update', $replacement), $this->invoicePayload($customer, [
             'items' => [['description' => 'Jasa konsultasi', 'quantity' => '1', 'unit_price' => '90000']],
         ]))->assertRedirect();
