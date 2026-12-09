@@ -13,9 +13,9 @@
             <img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt=""><span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
         </a>
         <div class="auth-story-copy">
-            <p class="auth-kicker">PORTAL ADMIN NKM</p>
-            <h1>Invoice rapi.<br>Bisnis lebih terarah.</h1>
-            <p>Kelola dokumen komersial dengan alur yang jelas, perhitungan akurat, dan hasil siap cetak.</p>
+            <p class="auth-kicker">HALAMAN ADMIN NKM</p>
+            <h1>Tagihan tersusun.<br>Kerja lebih mudah.</h1>
+            <p>Buat, periksa, dan cetak invoice dengan alur yang jelas dan perhitungan yang tepat.</p>
         </div>
         <div class="auth-visual-stage" aria-hidden="true">
             <span class="auth-motion auth-motion-orb"></span>
@@ -31,18 +31,18 @@
                 <svg viewBox="0 0 48 48"><circle cx="24" cy="17" r="8"></circle><path d="M8 43c.8-9.4 7-15 16-15s15.2 5.6 16 15"></path></svg>
             </div>
             <div class="auth-preview-card">
-                <span class="auth-preview-label">INVOICE KOMERSIAL</span>
+                <span class="auth-preview-label">CONTOH TOTAL TAGIHAN</span>
                 <span class="auth-preview-line"></span>
                 <span class="auth-preview-number">Rp 12.500.000</span>
-                <span class="auth-preview-caption">Tersusun, tervalidasi, siap dibagikan.</span>
+                <span class="auth-preview-caption">Tersusun rapi dan siap dicetak.</span>
             </div>
         </div>
         <p class="auth-story-footer">OPERASIONAL TAMBANG <span>·</span> KEUANGAN <span>·</span> LOGISTIK</p>
     </section>
     <section class="auth-card">
-        <p class="eyebrow">AREA ADMIN</p>
+        <p class="eyebrow">AKUN ADMIN</p>
         <h2>Selamat datang kembali</h2>
-        <p class="muted">Masuk menggunakan akun Admin untuk mengelola invoice NKM.</p>
+        <p class="muted">Masuk untuk mengelola invoice dan data pelanggan NKM.</p>
         @if (session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
         @if ($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ route('login.store') }}" class="stack-form">
@@ -51,10 +51,10 @@
             <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
             <label for="password">Kata sandi</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
-            <button class="button button-primary button-wide" type="submit">Masuk ke aplikasi</button>
+            <button class="button button-primary button-wide" type="submit">Masuk</button>
         </form>
         <a class="text-link" href="{{ route('password.request') }}">Lupa kata sandi?</a>
-        <p class="auth-note">Akses terbatas untuk akun Admin NKM.</p>
+        <p class="auth-note">Halaman ini hanya dapat dibuka oleh Admin NKM.</p>
     </section>
 </main>
 </body>

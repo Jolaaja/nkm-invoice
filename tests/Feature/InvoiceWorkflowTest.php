@@ -168,21 +168,21 @@ class InvoiceWorkflowTest extends TestCase
         $this->customer($admin);
         $this->actingAs($admin)->get(route('invoices.create'))
             ->assertOk()
-            ->assertSee('Rincian pekerjaan atau jasa')
+            ->assertSee('Rincian barang atau jasa')
             ->assertSee('PRATINJAU LANGSUNG')
             ->assertSee('preview-total')
             ->assertSee('editor-tab-preview')
             ->assertSee('NKM Klasik')
             ->assertSee('Modern')
-            ->assertSee('Minimalis')
-            ->assertSee('Bahasa dokumen')
+            ->assertSee('Sederhana')
+            ->assertSee('Bahasa invoice')
             ->assertSee('Cetak pratinjau')
             ->assertDontSee('Akun staf');
         $this->get(route('customers.index'))->assertOk()->assertSee('PT Contoh Pelanggan');
 
         $this->get(route('admin.company.edit'))->assertOk()->assertSee('Profil perusahaan')->assertSee(CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION);
         $this->get('/admin/users')->assertNotFound();
-        $this->get(route('admin.change-requests.index'))->assertOk()->assertSee('Tidak ada permintaan tertunda');
+        $this->get(route('admin.change-requests.index'))->assertOk()->assertSee('Tidak ada permintaan baru');
     }
 
     public function test_draft_is_saved_with_server_calculated_totals_and_can_be_edited(): void
@@ -270,8 +270,8 @@ class InvoiceWorkflowTest extends TestCase
 
         $this->get(route('invoices.index', ['from' => '2026-12-10', 'to' => '2026-12-10']))
             ->assertOk()
-            ->assertSee('Draft #2')
-            ->assertDontSee('Draft #1')
+            ->assertSee('Belum diterbitkan #2')
+            ->assertDontSee('Belum diterbitkan #1')
             ->assertSee('invoice-mobile-list');
     }
 
@@ -374,7 +374,7 @@ class InvoiceWorkflowTest extends TestCase
         $this->assertNull($invoice->payment_status);
         $this->actingAs($admin)->get(route('invoices.show', $invoice))
             ->assertOk()
-            ->assertSee('Status pembayaran (manual)')
+            ->assertSee('Status pembayaran')
             ->assertSee('Belum diatur');
 
         $this->patch(route('invoices.payment-status.update', $invoice), [

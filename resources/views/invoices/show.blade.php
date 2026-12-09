@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $invoice->number ?: 'Draft invoice')
+@section('title', $invoice->number ?: 'Invoice belum diterbitkan')
 
 @section('content')
     @php
@@ -20,15 +20,15 @@
             number_format((float) $quantity, 3, $documentLanguage === 'en' ? '.' : ',', $documentLanguage === 'en' ? ',' : '.'),
             '0',
         ), $documentLanguage === 'en' ? '.' : ',');
-        $statusLabels = ['draft' => 'Draft', 'issued' => 'Terbit', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
+        $statusLabels = ['draft' => 'Belum diterbitkan', 'issued' => 'Diterbitkan', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
         $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
-        $activityLabels = ['draft_created' => 'Draft dibuat', 'draft_updated' => 'Draft diperbarui', 'issued' => 'Invoice diterbitkan', 'payment_status_updated' => 'Status pembayaran diperbarui', 'correction_requested' => 'Permintaan koreksi diajukan', 'cancellation_requested' => 'Permintaan pembatalan diajukan', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Draft pengganti dibuat', 'replaced' => 'Invoice digantikan'];
+        $activityLabels = ['draft_created' => 'Invoice disimpan', 'draft_updated' => 'Invoice diperbarui', 'issued' => 'Invoice diterbitkan', 'payment_status_updated' => 'Status pembayaran diperbarui', 'correction_requested' => 'Permintaan koreksi dikirim', 'cancellation_requested' => 'Permintaan pembatalan dikirim', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Invoice pengganti dibuat', 'replaced' => 'Invoice digantikan'];
     @endphp
     <div class="page-heading compact-heading no-print">
-        <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Draft #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
+        <div><p class="eyebrow">RINCIAN TAGIHAN</p><h1>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
         <div class="heading-actions">
             <span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span>
-            @can('update', $invoice)<a class="button button-secondary" href="{{ route('invoices.edit', $invoice) }}">Ubah draft</a>@endcan
+            @can('update', $invoice)<a class="button button-secondary" href="{{ route('invoices.edit', $invoice) }}">Lanjutkan invoice</a>@endcan
             @if ($invoice->number)
                 <a class="button button-secondary" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>
                 <button class="button button-primary" type="button" data-print-invoice>Cetak</button>
@@ -39,23 +39,23 @@
         </div>
     </div>
     @if ($invoice->status === 'draft')
-        <div class="alert alert-warning no-print"><strong>Masih berupa draft.</strong> Data dapat diubah sampai invoice diterbitkan.</div>
+        <div class="alert alert-warning no-print"><strong>Invoice ini belum diterbitkan.</strong> Anda masih dapat mengubah informasinya.</div>
     @endif
     @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
         <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
     @endif
     @if ($invoice->number)
         <section class="panel no-print">
-            <p class="eyebrow">PELACAKAN INTERNAL</p>
-            <h2>Status pembayaran (manual)</h2>
-            <p class="muted">Status tidak berubah otomatis berdasarkan tanggal jatuh tempo. Masukkan keterangan pembayaran sesuai informasi yang diterima.</p>
+            <p class="eyebrow">CATATAN PEMBAYARAN</p>
+            <h2>Status pembayaran</h2>
+            <p class="muted">Status ini diisi Admin dan tidak berubah otomatis berdasarkan tanggal jatuh tempo.</p>
             <form method="POST" action="{{ route('invoices.payment-status.update', $invoice) }}" class="stack-form">
                 @csrf
                 @method('PATCH')
-                <label for="payment_status">Keterangan pembayaran</label>
+                <label for="payment_status">Status atau keterangan pembayaran</label>
                 <input id="payment_status" name="payment_status" type="text" maxlength="100" value="{{ old('payment_status', $invoice->payment_status) }}" placeholder="Contoh: Belum dibayar, Sebagian, Lunas, Terlambat">
                 @error('payment_status')<span class="field-help" role="alert">{{ $message }}</span>@enderror
-                <span class="field-help">Kosongkan untuk menghapus keterangan. Perubahan dicatat pada aktivitas invoice.</span>
+                <span class="field-help">Contoh: Belum dibayar, Dibayar sebagian, atau Lunas. Perubahan akan dicatat.</span>
                 <div><span class="status">{{ $invoice->payment_status ?: 'Belum diatur' }}</span></div>
                 <button class="button button-secondary" type="submit">Simpan keterangan</button>
             </form>
@@ -91,17 +91,17 @@
                 @if ($invoice->notes)<h4>{{ $documentLabels['notes'] }}</h4><p>{!! nl2br(e($invoice->notes)) !!}</p>@endif
             </section>
         @endif
-        <footer class="invoice-footer"><span>{{ $documentLabels['thank_you'] }}</span><span>{{ $invoice->number ?: 'Draft' }} · NKM</span></footer>
+        <footer class="invoice-footer"><span>{{ $documentLabels['thank_you'] }}</span><span>{{ $invoice->number ?: 'Belum diterbitkan' }} · NKM</span></footer>
     </article>
     <script>
         document.querySelector('[data-print-invoice]')?.addEventListener('click', () => window.print());
     </script>
     @if ($invoice->status === 'issued' && (auth()->user()->isAdmin() || $invoice->created_by === auth()->id()))
         <section class="panel request-panel no-print">
-            <div><p class="eyebrow">PERUBAHAN DOKUMEN</p><h2>Ajukan koreksi atau pembatalan</h2><p class="muted">Invoice terbit tidak diedit. Admin meninjau permintaan dan seluruh keputusan tercatat.</p></div>
+            <div><p class="eyebrow">PERUBAHAN INVOICE</p><h2>Ajukan koreksi atau pembatalan</h2><p class="muted">Invoice yang diterbitkan tidak dapat diubah langsung. Admin meninjau permintaan dan mencatat hasilnya.</p></div>
             <form method="POST" action="{{ route('invoices.change-requests.store', $invoice) }}" class="stack-form">
                 @csrf
-                <label for="type">Jenis permintaan</label><select id="type" name="type"><option value="correction">Koreksi (membuat draft pengganti)</option><option value="cancellation">Pembatalan</option></select>
+                <label for="type">Perubahan yang diajukan</label><select id="type" name="type"><option value="correction">Koreksi (membuat invoice pengganti)</option><option value="cancellation">Pembatalan</option></select>
                 <label for="reason">Alasan <span class="required">*</span></label><textarea id="reason" name="reason" rows="3" minlength="10" maxlength="2000" required>{{ old('reason') }}</textarea>
                 <button class="button button-secondary" type="submit">Kirim permintaan ke Admin</button>
             </form>
@@ -111,7 +111,7 @@
         <section class="panel no-print"><h2>Riwayat permintaan</h2><div class="activity-list">
             @foreach ($invoice->changeRequests as $changeRequest)
                 <div class="activity-row"><strong>{{ $changeLabels[$changeRequest->type] ?? $changeRequest->type }} · {{ $changeLabels[$changeRequest->status] ?? $changeRequest->status }}</strong><span>{{ $changeRequest->reason }}</span><small>Diajukan oleh {{ $changeRequest->requester->name }} · {{ $changeRequest->created_at->format('d/m/Y H:i') }}@if ($changeRequest->decider) · Diputuskan oleh {{ $changeRequest->decider->name }}@endif</small>
-                    @if ($changeRequest->replacement_draft_id)<a class="text-link" href="{{ route('invoices.show', $changeRequest->replacement_draft_id) }}">Buka draft pengganti</a>@endif
+                    @if ($changeRequest->replacement_draft_id)<a class="text-link" href="{{ route('invoices.show', $changeRequest->replacement_draft_id) }}">Buka invoice pengganti</a>@endif
                 </div>
             @endforeach
         </div></section>

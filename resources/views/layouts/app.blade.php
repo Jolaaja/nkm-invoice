@@ -7,39 +7,75 @@
     <title>@yield('title', 'Beranda') · NKM Invoice</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
-<body class="@yield('body-class')">
-<header class="site-header">
-    <a class="brand" href="{{ route('dashboard') }}" aria-label="NKM Invoice, beranda">
-        <img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt="">
-        <span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
-    </a>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" onclick="document.getElementById('primary-nav').classList.toggle('is-open'); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true')">Menu</button>
-    <nav id="primary-nav" class="primary-nav" aria-label="Navigasi utama">
-        <a href="{{ route('dashboard') }}">Beranda</a>
-        <a href="{{ route('invoices.index') }}">Invoice</a>
-        <a href="{{ route('customers.index') }}">Pelanggan</a>
-        @if (auth()->user()->isAdmin())
-            <a href="{{ route('admin.company.edit') }}">Profil perusahaan</a>
-            <a href="{{ route('admin.change-requests.index') }}">Persetujuan</a>
-        @endif
-    </nav>
-    <div class="account-menu">
-        <span class="account-name">{{ auth()->user()->name }}</span>
-        <form method="POST" action="{{ route('logout') }}">@csrf<button class="button button-quiet button-small" type="submit">Keluar</button></form>
-    </div>
-</header>
-<main class="page-shell @yield('page-class')">
-    @if (session('status'))
-        <div class="alert alert-success" role="status">{{ session('status') }}</div>
-    @endif
-    @if ($errors->any())
-        <div class="alert alert-error" role="alert">
-            <strong>Periksa kembali data berikut:</strong>
-            <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+<body class="app-body @yield('body-class')">
+<div class="app-layout">
+    <button class="sidebar-overlay" type="button" aria-label="Tutup menu" data-sidebar-close hidden></button>
+    <aside id="app-sidebar" class="site-sidebar">
+        <a class="brand" href="{{ route('dashboard') }}" aria-label="NKM Invoice, beranda">
+            <img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt="">
+            <span><strong>NKM</strong><small>INVOICE OFFICE</small></span>
+        </a>
+        <p class="sidebar-label">MENU UTAMA</p>
+        <nav class="primary-nav" aria-label="Navigasi utama">
+            <a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">⌂</span>Beranda</a>
+            <a href="{{ route('invoices.index') }}" @if (request()->routeIs('invoices.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">▤</span>Tagihan</a>
+            <a href="{{ route('customers.index') }}" @if (request()->routeIs('customers.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">◎</span>Pelanggan</a>
+            @if (auth()->user()->isAdmin())
+                <p class="sidebar-label sidebar-label-spaced">PENGELOLAAN</p>
+                <a href="{{ route('admin.company.edit') }}" @if (request()->routeIs('admin.company.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">▧</span>Profil perusahaan</a>
+                <a href="{{ route('admin.change-requests.index') }}" @if (request()->routeIs('admin.change-requests.*')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">✓</span>Persetujuan</a>
+            @endif
+        </nav>
+        <div class="sidebar-account">
+            <span class="account-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+            <span class="account-details"><strong>{{ auth()->user()->name }}</strong><small>Admin NKM</small></span>
+            <form method="POST" action="{{ route('logout') }}">@csrf<button class="logout-button" type="submit" aria-label="Keluar dari aplikasi" title="Keluar">↗</button></form>
         </div>
-    @endif
-    @yield('content')
-</main>
-<footer class="site-footer">CV Nadia Karya Mandiri · Operasional Tambang | Keuangan | Logistik · Invoice komersial</footer>
+    </aside>
+    <div class="app-main">
+        <header class="site-header">
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="app-sidebar" data-sidebar-toggle><span aria-hidden="true">☰</span><span class="sr-only">Buka menu</span></button>
+            <div class="topbar-title"><span>CV NADIA KARYA MANDIRI</span><strong>@yield('title', 'Beranda')</strong></div>
+            @unless (request()->routeIs('invoices.create', 'invoices.edit', 'dashboard', 'invoices.index', 'customers.index'))
+                <a class="button button-primary topbar-create" href="{{ route('invoices.create') }}"><span aria-hidden="true">＋</span> Buat invoice</a>
+            @endunless
+        </header>
+        <main class="page-shell @yield('page-class')">
+            @if (session('status'))
+                <div class="alert alert-success" role="status">{{ session('status') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="alert alert-error" role="alert">
+                    <strong>Periksa kembali isian berikut:</strong>
+                    <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                </div>
+            @endif
+            @yield('content')
+        </main>
+        <footer class="site-footer">CV Nadia Karya Mandiri <span aria-hidden="true">·</span> Operasional Tambang, Keuangan, dan Logistik</footer>
+    </div>
+</div>
+<script>
+    (() => {
+        const sidebar = document.getElementById('app-sidebar');
+        const toggle = document.querySelector('[data-sidebar-toggle]');
+        const close = document.querySelector('[data-sidebar-close]');
+        const setSidebarOpen = (isOpen) => {
+            sidebar.classList.toggle('is-open', isOpen);
+            close.hidden = !isOpen;
+            toggle.setAttribute('aria-expanded', String(isOpen));
+            if (!isOpen) {
+                toggle.focus();
+            }
+        };
+        toggle.addEventListener('click', () => setSidebarOpen(!sidebar.classList.contains('is-open')));
+        close.addEventListener('click', () => setSidebarOpen(false));
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+                setSidebarOpen(false);
+            }
+        });
+    })();
+</script>
 </body>
 </html>

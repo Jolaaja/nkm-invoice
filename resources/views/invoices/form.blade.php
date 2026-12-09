@@ -1,15 +1,15 @@
 @extends('layouts.app')
 
-@section('title', $invoice->exists ? 'Ubah draft invoice' : 'Buat invoice')
+@section('title', $invoice->exists ? 'Lanjutkan invoice' : 'Buat invoice')
 @section('page-class', 'page-shell-wide')
 @section('body-class', 'invoice-editor-page')
 
 @php
     $itemRows = old('items');
     $templateOptions = [
-        'classic' => ['title' => 'NKM Klasik', 'description' => 'Hijau identitas dengan tabel tegas.'],
-        'modern' => ['title' => 'Modern', 'description' => 'Aksen garis dan ruang yang lapang.'],
-        'minimal' => ['title' => 'Minimalis', 'description' => 'Monokrom, ringan, dan hemat tinta.'],
+        'classic' => ['title' => 'NKM Klasik', 'description' => 'Warna hijau dan tabel yang jelas.'],
+        'modern' => ['title' => 'Modern', 'description' => 'Tampilan lapang dengan aksen hijau.'],
+        'minimal' => ['title' => 'Sederhana', 'description' => 'Tampilan bersih dan hemat tinta.'],
     ];
     $selectedTemplate = old('template', $invoice->template ?: 'classic');
     if (! is_string($selectedTemplate) || ! array_key_exists($selectedTemplate, $templateOptions)) {
@@ -36,14 +36,14 @@
 @section('content')
     <div class="page-heading compact-heading editor-heading">
         <div>
-            <a class="editor-back-link" href="{{ route('invoices.index') }}">← Kembali ke riwayat</a>
-            <p class="eyebrow">EDITOR INVOICE NKM</p>
-            <h1>{{ $invoice->exists ? 'Ubah draft invoice' : 'Buat invoice baru' }}</h1>
-            <p class="muted">Catat referensi pekerjaan dan rincian tagihan dengan pratinjau langsung.</p>
+            <a class="editor-back-link" href="{{ route('invoices.index') }}">← Kembali ke daftar invoice</a>
+            <p class="eyebrow">PEMBUATAN INVOICE NKM</p>
+            <h1>{{ $invoice->exists ? 'Lanjutkan invoice' : 'Buat invoice baru' }}</h1>
+            <p class="muted">Isi informasi tagihan dan periksa tampilannya sebelum diterbitkan.</p>
         </div>
         <div class="heading-actions">
-            <span class="status status-draft">{{ $invoice->exists ? 'Draft' : 'Draft baru' }}</span>
-            <button class="button button-primary editor-save-button" type="submit" form="invoice-editor-form">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sebagai draft' }}</button>
+            <span class="status status-draft">{{ $invoice->exists ? 'Belum diterbitkan' : 'Invoice baru' }}</span>
+            <button class="button button-primary editor-save-button" type="submit" form="invoice-editor-form">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sementara' }}</button>
         </div>
     </div>
     <div class="editor-view-toggle" role="tablist" aria-label="Tampilan editor invoice">
@@ -55,7 +55,7 @@
         @csrf
         @if ($invoice->exists) @method('PUT') @endif
         <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">01</span><div><h2>Profil penjual NKM</h2><p class="muted">Informasi penjual dikelola Admin dan disalin ke invoice saat diterbitkan.</p></div></div>
+            <div class="section-title"><span class="section-number">01</span><div><h2>Informasi perusahaan</h2><p class="muted">Informasi ini diatur Admin dan akan dicantumkan pada invoice.</p></div></div>
             @if ($company)
                 <div class="seller-summary">
                     <img src="{{ $companyLogo }}" alt="Logo {{ $company->name }}">
@@ -65,14 +65,14 @@
                         <span>{{ $company->address }}</span>
                         <span>{{ collect([$company->email, $company->phone])->filter()->implode(' · ') }}</span>
                     </div>
-                    <a class="text-link" href="{{ route('admin.company.edit') }}">Kelola profil</a>
+                    <a class="text-link" href="{{ route('admin.company.edit') }}">Ubah profil</a>
                 </div>
             @else
                 <div class="alert alert-warning">Profil perusahaan belum diatur. Lengkapi profil sebelum menerbitkan invoice. <a href="{{ route('admin.company.edit') }}">Buka profil perusahaan</a></div>
             @endif
         </section>
         <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">02</span><div><h2>Pelanggan dan periode tagihan</h2><p class="muted">Pilih pelanggan tersimpan dan periksa tanggal invoice.</p></div></div>
+            <div class="section-title"><span class="section-number">02</span><div><h2>Pelanggan dan tanggal invoice</h2><p class="muted">Pilih pelanggan dan periksa tanggal pembuatan serta batas pembayaran.</p></div></div>
             <div class="form-grid form-grid-three">
                 <div class="field-span-two"><label for="customer_id">Pelanggan <span class="required">*</span></label>
                     <select id="customer_id" name="customer_id" required><option value="" data-name="" data-email="" data-phone="" data-address="">Pilih pelanggan</option>
@@ -82,28 +82,28 @@
                 </div>
                 <div><label for="issued_at">Tanggal invoice <span class="required">*</span></label><input id="issued_at" name="issued_at" type="date" value="{{ old('issued_at', optional($invoice->issued_at)->format('Y-m-d')) }}" required></div>
                 <div><label for="due_at">Jatuh tempo</label><input id="due_at" name="due_at" type="date" value="{{ old('due_at', optional($invoice->due_at)->format('Y-m-d')) }}"><span class="field-help">Bawaan 14 hari; boleh dikosongkan.</span></div>
-                <div class="field-span-two"><label for="purchase_order_number">Nomor PO / kontrak (opsional)</label><input id="purchase_order_number" name="purchase_order_number" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Contoh: PO-OPS-2026-001"></div>
+                <div class="field-span-two"><label for="purchase_order_number">Nomor pesanan (PO) atau kontrak (opsional)</label><input id="purchase_order_number" name="purchase_order_number" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Contoh: PO-OPS-2026-001"></div>
             </div>
         </section>
         <section class="panel form-panel">
-            <div class="section-title"><span class="section-number">03</span><div><h2>Rincian pekerjaan atau jasa</h2><p class="muted">Cantumkan satuan pekerjaan, misalnya ton, rit, jam, atau hari. Total dihitung ulang oleh server.</p></div></div>
+            <div class="section-title"><span class="section-number">03</span><div><h2>Rincian barang atau jasa</h2><p class="muted">Cantumkan satuan, misalnya ton, rit, jam, atau hari. Total dihitung ulang saat disimpan.</p></div></div>
             <div id="invoice-items" class="invoice-items">
                 @foreach ($itemRows as $index => $item)
                     <div class="item-row" data-item-row>
-                        <div class="item-description"><label for="item-description-{{ $index }}">Deskripsi pekerjaan <span class="required">*</span></label><input id="item-description-{{ $index }}" name="items[{{ $index }}][description]" value="{{ $item['description'] ?? '' }}" maxlength="255" placeholder="Contoh: Jasa hauling batubara — Site/area kerja" required></div>
-                        <div><label for="item-quantity-{{ $index }}">Kuantitas</label><input id="item-quantity-{{ $index }}" name="items[{{ $index }}][quantity]" type="number" min="0.001" max="1000000" step="0.001" value="{{ $item['quantity'] ?? '1' }}" data-quantity required></div>
+                        <div class="item-description"><label for="item-description-{{ $index }}">Nama barang atau pekerjaan <span class="required">*</span></label><input id="item-description-{{ $index }}" name="items[{{ $index }}][description]" value="{{ $item['description'] ?? '' }}" maxlength="255" placeholder="Contoh: Jasa angkut batu bara — lokasi kerja" required></div>
+                        <div><label for="item-quantity-{{ $index }}">Jumlah</label><input id="item-quantity-{{ $index }}" name="items[{{ $index }}][quantity]" type="number" min="0.001" max="1000000" step="0.001" value="{{ $item['quantity'] ?? '1' }}" data-quantity required></div>
                         <div class="item-unit"><label for="item-unit-{{ $index }}">Satuan</label><input id="item-unit-{{ $index }}" name="items[{{ $index }}][unit]" value="{{ $item['unit'] ?? '' }}" maxlength="30" placeholder="ton" data-unit></div>
-                        <div><label for="item-price-{{ $index }}">Harga satuan (Rp)</label><input id="item-price-{{ $index }}" name="items[{{ $index }}][unit_price]" type="number" min="0" max="1000000000" step="1" value="{{ $item['unit_price'] ?? '' }}" data-price required></div>
-                        <div class="item-total"><span>Jumlah</span><strong data-line-total>Rp 0</strong><button class="button button-quiet button-small remove-item" type="button" aria-label="Hapus baris">Hapus</button></div>
+                        <div><label for="item-price-{{ $index }}">Harga per satuan (Rp)</label><input id="item-price-{{ $index }}" name="items[{{ $index }}][unit_price]" type="number" min="0" max="1000000000" step="1" value="{{ $item['unit_price'] ?? '' }}" data-price required></div>
+                        <div class="item-total"><span>Jumlah harga</span><strong data-line-total>Rp 0</strong><button class="button button-quiet button-small remove-item" type="button" aria-label="Hapus rincian ini">Hapus</button></div>
                     </div>
                 @endforeach
             </div>
             <template id="item-template"><div class="item-row" data-item-row>
-                <div class="item-description"><label for="item-description-__INDEX__">Deskripsi pekerjaan <span class="required">*</span></label><input id="item-description-__INDEX__" name="items[__INDEX__][description]" maxlength="255" placeholder="Contoh: Jasa hauling batubara — Site/area kerja" required></div>
-                <div><label for="item-quantity-__INDEX__">Kuantitas</label><input id="item-quantity-__INDEX__" name="items[__INDEX__][quantity]" type="number" min="0.001" max="1000000" step="0.001" value="1" data-quantity required></div>
+                <div class="item-description"><label for="item-description-__INDEX__">Nama barang atau pekerjaan <span class="required">*</span></label><input id="item-description-__INDEX__" name="items[__INDEX__][description]" maxlength="255" placeholder="Contoh: Jasa angkut batu bara — lokasi kerja" required></div>
+                <div><label for="item-quantity-__INDEX__">Jumlah</label><input id="item-quantity-__INDEX__" name="items[__INDEX__][quantity]" type="number" min="0.001" max="1000000" step="0.001" value="1" data-quantity required></div>
                 <div class="item-unit"><label for="item-unit-__INDEX__">Satuan</label><input id="item-unit-__INDEX__" name="items[__INDEX__][unit]" maxlength="30" placeholder="ton" data-unit></div>
-                <div><label for="item-price-__INDEX__">Harga satuan (Rp)</label><input id="item-price-__INDEX__" name="items[__INDEX__][unit_price]" type="number" min="0" max="1000000000" step="1" data-price required></div>
-                <div class="item-total"><span>Jumlah</span><strong data-line-total>Rp 0</strong><button class="button button-quiet button-small remove-item" type="button" aria-label="Hapus baris">Hapus</button></div>
+                <div><label for="item-price-__INDEX__">Harga per satuan (Rp)</label><input id="item-price-__INDEX__" name="items[__INDEX__][unit_price]" type="number" min="0" max="1000000000" step="1" data-price required></div>
+                <div class="item-total"><span>Jumlah harga</span><strong data-line-total>Rp 0</strong><button class="button button-quiet button-small remove-item" type="button" aria-label="Hapus rincian ini">Hapus</button></div>
             </div></template>
             <button id="add-item" class="button button-secondary" type="button">＋ Tambah baris</button>
             <div class="total-preview"><span>Perkiraan total <small>(dihitung ulang di server)</small></span><strong id="invoice-total">Rp 0</strong></div>
@@ -114,14 +114,14 @@
             <label for="notes">Catatan</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $invoice->notes) }}</textarea>
         </section>
         <section class="panel form-panel template-picker-panel">
-            <div class="section-title"><span class="section-number">05</span><div><h2>Pilih desain invoice</h2><p class="muted">Template tersimpan pada draft dan tetap digunakan setelah invoice diterbitkan.</p></div></div>
+            <div class="section-title"><span class="section-number">05</span><div><h2>Pilih tampilan dan bahasa</h2><p class="muted">Pilihan ini tersimpan dan digunakan pada invoice yang diterbitkan.</p></div></div>
             <div class="document-language-field">
-                <label for="document_language">Bahasa dokumen</label>
+                <label for="document_language">Bahasa invoice</label>
                 <select id="document_language" name="document_language" required>
                     <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
                     <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
                 </select>
-                <span class="field-help">Mengubah bahasa invoice dan PDF; bahasa aplikasi tetap Indonesia.</span>
+                <span class="field-help">Mengubah bahasa pada pratinjau dan PDF. Menu aplikasi tetap berbahasa Indonesia.</span>
             </div>
             <fieldset class="template-picker">
                 <legend class="sr-only">Pilihan desain invoice</legend>
@@ -143,12 +143,12 @@
                 </div>
             </fieldset>
         </section>
-        <div class="form-actions sticky-actions invoice-editor-mobile-actions"><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sebagai draft' }}</button></div>
+        <div class="form-actions sticky-actions invoice-editor-mobile-actions"><a class="button button-quiet" href="{{ route('invoices.index') }}">Batal</a><button class="button button-primary" type="submit">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan sementara' }}</button></div>
     </form>
     <aside id="invoice-preview-panel" class="panel live-preview-panel" role="tabpanel" aria-labelledby="editor-tab-preview">
         <div class="live-preview-toolbar">
             <div><p class="eyebrow">PRATINJAU LANGSUNG</p><h2>Dokumen invoice</h2><p class="muted">Perubahan pada form akan tampil di sini.</p></div>
-            <span class="status status-draft">Draft</span>
+            <span class="status status-draft">Pratinjau</span>
         </div>
         @unless ($company)
             <div class="alert alert-warning preview-profile-warning">
@@ -169,7 +169,7 @@
                 </div>
                 <div class="invoice-number-block">
                     <span id="preview-invoice-number-label" class="eyebrow">Nomor invoice</span>
-                    <strong>Draft</strong>
+                    <strong>Belum diterbitkan</strong>
                     <span id="preview-number-assigned" class="muted">Nomor dibuat saat diterbitkan</span>
                     <span class="muted"><span id="preview-issue-date-label">Tanggal</span>: <span id="preview-issued-at"></span></span>
                     <span class="muted" id="preview-due-wrap"><span id="preview-due-date-label">Jatuh tempo</span>: <span id="preview-due-at"></span></span>
@@ -185,7 +185,7 @@
             <p id="preview-purchase-order-wrap" class="purchase-order-preview" hidden><span id="preview-purchase-order-label">Referensi PO / kontrak</span>: <strong id="preview-purchase-order-number"></strong></p>
             <div class="invoice-lines">
                 <table>
-                    <thead><tr><th id="preview-description-label">Deskripsi</th><th id="preview-quantity-label" class="number-cell">Kuantitas</th><th id="preview-unit-label">Satuan</th><th id="preview-unit-price-label" class="number-cell">Harga satuan</th><th id="preview-amount-label" class="number-cell">Jumlah</th></tr></thead>
+                    <thead><tr><th id="preview-description-label">Deskripsi</th><th id="preview-quantity-label" class="number-cell">Jumlah</th><th id="preview-unit-label">Satuan</th><th id="preview-unit-price-label" class="number-cell">Harga per satuan</th><th id="preview-amount-label" class="number-cell">Jumlah harga</th></tr></thead>
                     <tbody id="preview-items"></tbody>
                 </table>
             </div>
@@ -198,12 +198,12 @@
                 <div id="preview-payment-wrap" @if (! $company?->payment_instructions) hidden @endif><h4 id="preview-payment-label">Informasi pembayaran</h4><p id="preview-payment">{{ $company?->payment_instructions }}</p></div>
                 <div id="preview-notes-wrap" hidden><h4 id="preview-notes-label">Catatan</h4><p id="preview-notes"></p></div>
             </section>
-            <footer class="invoice-footer"><span id="preview-thank-you">Terima kasih atas kepercayaan Anda.</span><span>Draft · NKM</span></footer>
+            <footer class="invoice-footer"><span id="preview-thank-you">Terima kasih atas kepercayaan Anda.</span><span>Pratinjau · NKM</span></footer>
         </article>
         <p class="preview-footnote">Nilai pratinjau adalah perkiraan; server menghitung ulang saat menyimpan. Cetak tersedia di sini, sedangkan unduh PDF tersedia setelah invoice diterbitkan.</p>
         <button id="print-invoice-preview" class="button button-secondary preview-print-button" type="button">Cetak pratinjau</button>
         <button class="button button-secondary preview-back-button" type="button">Kembali ke form</button>
-        <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">Simpan sebagai draft</button>
+        <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">Simpan sementara</button>
     </aside>
     </div>
     <script>

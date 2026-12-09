@@ -26,8 +26,8 @@ Invoice adalah dokumen bisnis, bukan dashboard: tampilkan informasi secara terat
 
 ### Warna status
 
-- **Terbit:** teks hijau `#22623C` di atas latar `#E6F4EA`.
-- **Draft:** teks slate `#576674` di atas latar `#EEF1F4`.
+- **Diterbitkan:** teks hijau `#22623C` di atas latar `#E6F4EA`.
+- **Belum diterbitkan:** teks slate `#576674` di atas latar `#EEF1F4`.
 - **Menunggu persetujuan:** teks amber `#865915` di atas latar `#FFF3DA`.
 - **Dibatalkan:** teks merah `#983B35` di atas latar `#FDECEB`.
 - **Digantikan:** teks ungu `#68479A` di atas latar `#F0EAFA`.
@@ -46,16 +46,17 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 ### Navigasi global
 
-- Header putih yang ringkas dengan logo blok hijau, nama **NKM**, dan label kecil **INVOICE OFFICE**.
-- Navigasi desktop berisi Beranda, Invoice, Pelanggan, serta menu pengelolaan khusus Admin.
-- Di layar kecil, navigasi berubah menjadi menu lipat yang mudah dioperasikan dengan satu tangan.
-- Tampilkan nama akun dan tombol keluar tanpa menutupi aksi utama.
+- Gunakan panel navigasi tetap di sisi kiri pada desktop, berlatar putih dengan logo blok hijau, nama **NKM**, dan label kecil **INVOICE OFFICE**.
+- Navigasi menampilkan Beranda, Tagihan, Pelanggan, serta Profil perusahaan dan Persetujuan khusus Admin. Halaman aktif diberi penanda yang jelas.
+- Di tablet dan ponsel, panel navigasi menjadi menu samping yang dapat dibuka dan ditutup; sediakan latar penutup dan dukungan tombol Escape.
+- Tampilkan nama akun, peran, dan tombol keluar di bagian bawah navigasi.
+- Header halaman berisi nama bagian; tampilkan tombol **Buat invoice** di halaman yang tidak memiliki tombol utama yang sama.
 
 ### Beranda
 
-- Sapaan dan tombol utama **Buat invoice** berada di area pertama yang terlihat.
-- Kartu ringkasan Draft, Invoice berjalan, Persetujuan, dan Akun staf (Admin) memakai latar putih, garis tipis, radius 16 px, dan bayangan halus.
-- Sediakan jalur cepat menuju pelanggan dan riwayat invoice.
+- Sapaan, penjelasan singkat, dan tombol utama **Buat invoice** berada di area pertama yang terlihat.
+- Gunakan kartu ringkasan konsep, invoice diterbitkan, dan permintaan yang perlu ditinjau.
+- Sediakan jalur cepat untuk membuat invoice, mengelola pelanggan, dan mencari invoice.
 - Peringatan profil perusahaan yang belum lengkap tampil jelas tetapi tidak mendominasi layar.
 
 ### Riwayat invoice
@@ -69,8 +70,9 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 - Desktop lebar: editor dan pratinjau berdampingan; editor sedikit lebih sempit daripada lembar pratinjau.
 - Tablet dan ponsel: gunakan pilihan tab **Form invoice / Pratinjau** agar form tidak terlalu padat dan pratinjau tetap terbaca.
-- Kelompokkan pengisian menjadi langkah visual: **01 Pelanggan dan tanggal**, **02 Rincian barang atau jasa**, **03 Syarat dan catatan**.
-- Tombol **Simpan sebagai draft** dan **Terbitkan** harus mudah dibedakan. Aksi terbitkan lebih tegas dan meminta konfirmasi.
+- Kelompokkan pengisian menjadi langkah visual: **01 Informasi perusahaan**, **02 Pelanggan dan tanggal invoice**, **03 Rincian barang atau jasa**, **04 Syarat dan catatan**, serta **05 Tampilan dan bahasa**.
+- Gunakan kata-kata sederhana seperti **Jumlah**, **Harga per satuan**, **Jumlah harga**, dan **Batas pembayaran**. Jelaskan istilah yang belum umum, seperti nomor pesanan (PO).
+- Tombol **Simpan sementara** dan **Terbitkan invoice** harus mudah dibedakan. Aksi terbitkan lebih tegas dan meminta konfirmasi.
 - Pertahankan total perkiraan di dekat daftar item; berikan catatan bahwa server menghitung ulang nilai saat menyimpan.
 - Baris item pada ponsel tersusun sebagai kartu: deskripsi penuh, kuantitas dan harga dalam grid dua kolom, total serta hapus pada bagian akhir.
 - Saat layar ponsel menampilkan form, gunakan bilah aksi bawah yang tidak menutupi field atau keyboard.
@@ -98,8 +100,8 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 ## Responsif
 
-- **Desktop (≥1280 px):** editor dan pratinjau berdampingan; tabel data penuh.
-- **Tablet (701–1279 px):** menu dan konten menyesuaikan lebar; editor berpindah ke tab form/pratinjau.
+- **Desktop (≥1280 px):** navigasi sisi kiri, editor dan pratinjau berdampingan, tabel data penuh.
+- **Tablet (701–1279 px):** navigasi menjadi panel samping; editor berpindah ke tab form/pratinjau.
 - **Ponsel (≤700 px):** navigasi lipat, konten satu kolom, tabel menjadi kartu, tombol aksi melebar sesuai kebutuhan, dan editor/pratinjau dipilih bergantian.
 - Tidak boleh ada scroll horizontal pada halaman. Jika tabel invoice pratinjau membutuhkan ruang, batasi penyesuaian ke area tabel tersebut, bukan seluruh halaman.
 - Uji sekurangnya pada lebar 360, 390, 768, 1024, dan 1440 px.
@@ -113,4 +115,4 @@ Jangan menyampaikan status hanya dengan warna: sertakan label teks yang jelas.
 
 ## Arah yang sudah diterapkan
 
-Palet dan struktur di atas selaras dengan stylesheet aplikasi saat ini: hijau `#176247`, hijau gelap `#104C36`, latar `#F5F8F6`, mint `#EAF4EF`, kartu putih, editor dua panel di desktop, tab form/pratinjau di layar lebih kecil, dan layout cetak A4.
+Palet dan struktur di atas selaras dengan stylesheet aplikasi saat ini: hijau `#176247`, hijau gelap `#104C36`, latar `#F5F8F6`, mint `#EAF4EF`, navigasi sisi kiri, kartu putih, editor dua panel di desktop, tab form/pratinjau di layar lebih kecil, serta layout cetak A4.
