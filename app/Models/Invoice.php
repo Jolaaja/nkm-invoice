@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
+    private const LEGACY_PAID_STATUSES = ['lunas', 'dibayar', 'paid', 'paid in full', 'fully paid', 'settled'];
+
     protected $fillable = [
         'number',
         'status',
@@ -99,6 +103,17 @@ class Invoice extends Model
         return $this->hasMany(InvoiceReminder::class)->latest();
     }
 
+    public function scopeIssuedWithBalanceDue(Builder $query): Builder
+    {
+        return $query
+            ->where('status', 'issued')
+            ->where(function (Builder $query): void {
+                $query->whereNull('payment_status')
+                    ->orWhereNotIn(DB::raw('LOWER(TRIM(payment_status))'), self::LEGACY_PAID_STATUSES);
+            })
+            ->whereRaw('total > (SELECT COALESCE(SUM(invoice_payments.amount), 0) FROM invoice_payments WHERE invoice_payments.invoice_id = invoices.id)');
+    }
+
     public function totalPaid(): int
     {
         if ($this->relationLoaded('payments')) {
@@ -137,6 +152,6 @@ class Invoice extends Model
 
     public function hasLegacyPaidStatus(): bool
     {
-        return in_array(mb_strtolower(trim((string) $this->payment_status)), ['lunas', 'dibayar', 'paid', 'paid in full', 'fully paid', 'settled'], true);
+        return in_array(mb_strtolower(trim((string) $this->payment_status)), self::LEGACY_PAID_STATUSES, true);
     }
 }

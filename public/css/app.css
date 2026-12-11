@@ -1210,3 +1210,51 @@ body.invoice-editor-page { --ink: #243247; --muted: #78879a; --line: #e4eaf1; --
     .theme-toggle { min-height: 40px; padding: 7px 10px; }
     .theme-toggle-label { display: none; }
 }
+.dashboard-operational-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); margin: 0 0 34px; }
+.dashboard-operational-panel { margin: 0; min-width: 0; padding: 22px; }
+.dashboard-panel-heading { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
+.dashboard-panel-heading > div { min-width: 0; }
+.dashboard-panel-heading .eyebrow { margin-bottom: 4px; }
+.dashboard-panel-heading h2 { color: var(--ink); margin-bottom: 3px; }
+.dashboard-panel-heading .muted { font-size: .76rem; }
+.dashboard-panel-heading .text-link { flex: 0 0 auto; font-size: .78rem; }
+.dashboard-more-link { color: var(--green); display: inline-flex; font-size: .7rem; font-weight: 750; margin: 4px 8px; }
+.dashboard-attention-group + .dashboard-attention-group { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.dashboard-attention-heading { align-items: center; display: flex; gap: 9px; justify-content: space-between; margin-bottom: 6px; }
+.dashboard-attention-heading > strong { color: var(--ink); font-size: .82rem; }
+.dashboard-attention-heading .status { flex: 0 0 auto; }
+.dashboard-invoice-row { align-items: center; border-radius: 9px; color: var(--ink); display: flex; gap: 12px; justify-content: space-between; min-width: 0; padding: 9px 8px; text-decoration: none; }
+.dashboard-invoice-row:hover { background: var(--wash); color: var(--ink); text-decoration: none; }
+.dashboard-invoice-copy, .dashboard-invoice-balance { display: grid; gap: 2px; min-width: 0; }
+.dashboard-invoice-copy strong, .dashboard-invoice-balance strong { color: var(--ink); font-size: .79rem; }
+.dashboard-invoice-copy span, .dashboard-invoice-balance small { color: var(--muted); font-size: .7rem; overflow-wrap: anywhere; }
+.dashboard-invoice-balance { flex: 0 0 auto; text-align: right; }
+.dashboard-invoice-balance small { font-size: .66rem; }
+.dashboard-activity-list { list-style: none; margin: 0; padding: 0; }
+.dashboard-activity-list li + li { border-top: 1px solid var(--line); }
+.dashboard-activity-item { align-items: center; color: var(--ink); display: flex; gap: 11px; min-width: 0; padding: 11px 2px; text-decoration: none; }
+.dashboard-activity-item:hover { color: var(--ink); text-decoration: none; }
+.dashboard-activity-marker { background: var(--green); border: 3px solid var(--mint); border-radius: 50%; flex: 0 0 12px; height: 12px; }
+.dashboard-activity-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.dashboard-activity-copy strong { color: var(--ink); font-size: .78rem; }
+.dashboard-activity-copy > span, .dashboard-activity-copy small { color: var(--muted); font-size: .68rem; overflow-wrap: anywhere; }
+.dashboard-activity-arrow { color: var(--muted); flex: 0 0 auto; }
+.dashboard-empty-state { align-items: center; background: var(--wash); border: 1px dashed var(--line); border-radius: 11px; color: var(--green); display: flex; gap: 12px; padding: 18px; }
+.dashboard-empty-state > span { align-items: center; background: var(--mint); border-radius: 50%; display: inline-flex; flex: 0 0 34px; font-size: 1rem; height: 34px; justify-content: center; }
+.dashboard-empty-state strong { color: var(--ink); font-size: .82rem; }
+.dashboard-empty-state p { color: var(--muted); font-size: .72rem; margin: 2px 0 0; }
+html[data-theme="dark"] .dashboard-invoice-row,
+html[data-theme="dark"] .dashboard-activity-item { color: var(--ink); }
+html[data-theme="dark"] .dashboard-invoice-row:hover,
+html[data-theme="dark"] .dashboard-activity-item:hover { background: #202c3a; color: var(--ink); }
+@media (max-width: 900px) {
+    .dashboard-operational-grid { grid-template-columns: 1fr; }
+}
+@media (min-width: 701px) and (max-width: 1050px) {
+    .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .dashboard-operational-panel { padding: 16px; }
+    .dashboard-panel-heading { align-items: flex-start; }
+    .dashboard-panel-heading .text-link { font-size: .7rem; }
+}

@@ -14,6 +14,11 @@ class InvoiceActivity extends Model
         return ['details' => 'array'];
     }
 
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
+    }
+
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');

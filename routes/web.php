@@ -5,10 +5,9 @@ use App\Http\Controllers\Admin\InvoiceChangeReviewController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvoiceChangeRequestController;
 use App\Http\Controllers\InvoiceController;
-use App\Models\Invoice;
-use App\Models\InvoiceChangeRequest;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -26,15 +25,7 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->name('logout');
 
 Route::middleware(['auth', 'active', 'admin'])->group(function (): void {
-    Route::get('/', function () {
-        $invoices = Invoice::query();
-
-        return view('dashboard', [
-            'draftCount' => (clone $invoices)->where('status', 'draft')->count(),
-            'issuedCount' => (clone $invoices)->whereIn('status', ['issued', 'correction_pending', 'cancellation_pending'])->count(),
-            'pendingRequestCount' => InvoiceChangeRequest::query()->where('status', 'pending')->count(),
-        ]);
-    })->name('dashboard');
+    Route::get('/', DashboardController::class)->name('dashboard');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('/invoices/create', [InvoiceController::class, 'create'])->name('invoices.create');

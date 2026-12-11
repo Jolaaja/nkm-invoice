@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -123,6 +124,73 @@ class InvoiceWorkflowTest extends TestCase
 
         $this->post(route('login.store'), ['email' => 'limited@example.test', 'password' => 'incorrect'])
             ->assertStatus(429);
+    }
+
+    public function test_dashboard_highlights_open_due_invoices_and_recent_activity(): void
+    {
+        $admin = $this->user();
+        $overdue = $this->createIssuedInvoice($admin, $this->customer($admin, ['name' => 'PT Invoice Terlambat']), [
+            'due_at' => today()->subDays(3)->toDateString(),
+        ]);
+        $this->actingAs($admin)->post(route('invoices.payments.store', $overdue), [
+            'amount' => 50000,
+            'paid_at' => today()->subDay()->toDateString(),
+        ])->assertRedirect();
+        $upcoming = $this->createIssuedInvoice($admin, $this->customer($admin, ['name' => 'PT Invoice Segera Jatuh Tempo']), [
+            'due_at' => today()->addDays(4)->toDateString(),
+        ]);
+        $dueInSevenDays = $this->createIssuedInvoice($admin, $this->customer($admin, ['name' => 'PT Invoice Jatuh Tempo Tujuh Hari']), [
+            'due_at' => today()->addDays(7)->toDateString(),
+        ]);
+        $dueInEightDays = $this->createIssuedInvoice($admin, $this->customer($admin, ['name' => 'PT Invoice Jatuh Tempo Delapan Hari']), [
+            'due_at' => today()->addDays(8)->toDateString(),
+        ]);
+        $paid = $this->createIssuedInvoice($admin, $this->customer($admin, ['name' => 'PT Invoice Lunas']), [
+            'due_at' => today()->subDays(2)->toDateString(),
+        ]);
+        $this->actingAs($admin)->post(route('invoices.payments.store', $paid), [
+            'amount' => $paid->total,
+            'paid_at' => today()->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertEqualsCanonicalizing(
+            [$overdue->id, $upcoming->id, $dueInSevenDays->id, $dueInEightDays->id],
+            Invoice::query()->issuedWithBalanceDue()->pluck('id')->all(),
+        );
+        $this->assertSame(today()->addDays(7)->toDateString(), $dueInSevenDays->due_at->toDateString());
+        $this->assertTrue(Invoice::query()
+            ->issuedWithBalanceDue()
+            ->whereKey($dueInSevenDays->id)
+            ->whereDate('due_at', '>=', today()->toDateString())
+            ->whereDate('due_at', '<=', today()->addDays(7)->toDateString())
+            ->exists());
+
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Lewat jatuh tempo')
+            ->assertSee('Jatuh tempo 7 hari')
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Aktivitas invoice')
+            ->assertSee($overdue->number)
+            ->assertSee($upcoming->number)
+            ->assertSee($dueInSevenDays->number)
+            ->assertSee('Pembayaran dicatat')
+            ->assertViewHas('overdueCount', 1)
+            ->assertViewHas('upcomingDueCount', 2)
+            ->assertViewHas('overdueInvoices', fn (Collection $invoices): bool => $invoices->contains('id', $overdue->id))
+            ->assertViewHas('overdueInvoices', fn (Collection $invoices): bool => ! $invoices->contains('id', $paid->id))
+            ->assertViewHas('upcomingInvoices', fn (Collection $invoices): bool => $invoices->contains('id', $upcoming->id) && $invoices->contains('id', $dueInSevenDays->id))
+            ->assertViewHas('upcomingInvoices', fn (Collection $invoices): bool => ! $invoices->contains('id', $dueInEightDays->id));
+    }
+
+    public function test_dashboard_shows_clear_empty_states_when_no_invoice_needs_attention(): void
+    {
+        $this->actingAs($this->user())->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Semua terkendali')
+            ->assertSee('Belum ada aktivitas')
+            ->assertViewHas('overdueCount', 0)
+            ->assertViewHas('upcomingDueCount', 0);
     }
 
     public function test_stored_password_recovery_sends_a_token_without_disclosing_account_existence(): void
