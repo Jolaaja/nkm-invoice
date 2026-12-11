@@ -44,6 +44,7 @@ Route::middleware(['auth', 'active', 'admin'])->group(function (): void {
     Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('invoices.update');
     Route::post('/invoices/{invoice}/issue', [InvoiceController::class, 'issue'])->name('invoices.issue');
     Route::get('/invoices/{invoice}/pdf-preview', [InvoiceController::class, 'pdfPreview'])->name('invoices.pdf-preview');
+    Route::get('/invoices/{invoice}/pdf-preview/file', [InvoiceController::class, 'pdfPreviewFile'])->name('invoices.pdf-preview.file');
     Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
     Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'recordPayment'])->name('invoices.payments.store');
     Route::post('/invoices/{invoice}/email', [InvoiceController::class, 'sendEmail'])->name('invoices.email');

@@ -47,6 +47,60 @@
         $paymentState = $invoice->paymentState();
         $totalPaid = $invoice->totalPaid();
         $balanceDue = $invoice->balanceDue();
+        $paymentDeliveryEvents = ['payment_recorded', 'email_sent', 'email_delivery_failed'];
+        $paymentDeliveryTimeline = $invoice->payments->map(fn ($payment): array => [
+            'sort_at' => $payment->created_at,
+            'title' => 'Pembayaran diterima',
+            'kind' => 'payment',
+            'status' => 'Tercatat',
+            'status_class' => 'success',
+            'date' => 'Dibayar '.$payment->paid_at->format('d/m/Y').' · dicatat '.$payment->created_at->format('d/m/Y H:i'),
+            'detail' => 'Dicatat oleh '.($payment->recorder?->name ?? '—'),
+            'amount' => $formatAmount($payment->amount),
+            'reference' => $payment->reference,
+            'notes' => $payment->notes,
+        ]);
+        $paymentDeliveryTimeline = $paymentDeliveryTimeline->concat(
+            $invoice->activities
+                ->whereIn('event', ['email_sent', 'email_delivery_failed'])
+                ->map(fn ($activity): array => [
+                    'sort_at' => $activity->created_at,
+                    'title' => $activity->event === 'email_sent' ? 'Invoice dikirim melalui email' : 'Pengiriman invoice gagal',
+                    'kind' => 'delivery',
+                    'status' => $activity->event === 'email_sent' ? 'Terkirim' : 'Gagal',
+                    'status_class' => $activity->event === 'email_sent' ? 'success' : 'failed',
+                    'date' => $activity->created_at->format('d/m/Y H:i'),
+                    'detail' => 'Penerima: '.($activity->details['recipient'] ?? 'Email tidak tersedia'),
+                    'amount' => null,
+                    'reference' => null,
+                    'notes' => null,
+                ]),
+        );
+        $paymentDeliveryTimeline = $paymentDeliveryTimeline->concat(
+            $invoice->reminders->map(function ($reminder): array {
+                $statusLabels = ['sent' => 'Terkirim', 'failed' => 'Gagal', 'pending' => 'Menunggu'];
+                $reminderDate = $reminder->sent_at ?? $reminder->updated_at;
+
+                return [
+                    'sort_at' => $reminderDate,
+                    'title' => $reminder->reminder_type === 'due_today'
+                        ? 'Pengingat saat jatuh tempo'
+                        : 'Pengingat 3 hari sebelum jatuh tempo',
+                    'kind' => 'reminder',
+                    'status' => $statusLabels[$reminder->status] ?? ucfirst($reminder->status),
+                    'status_class' => $reminder->status === 'sent' ? 'success' : ($reminder->status === 'failed' ? 'failed' : 'pending'),
+                    'date' => $reminder->status === 'pending'
+                        ? 'Dijadwalkan untuk '.$reminder->sent_for->format('d/m/Y')
+                        : $reminderDate->format('d/m/Y H:i'),
+                    'detail' => 'Penerima: '.$reminder->recipient,
+                    'amount' => null,
+                    'reference' => null,
+                    'notes' => null,
+                ];
+            }),
+        )->sortByDesc('sort_at')->values();
+        $invoiceActivities = $invoice->activities
+            ->reject(fn ($activity): bool => in_array($activity->event, $paymentDeliveryEvents, true));
     @endphp
     <div class="page-heading compact-heading no-print">
         <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
@@ -87,11 +141,20 @@
         <section class="panel no-print">
             <p class="eyebrow">PEMBAYARAN</p>
             <h2>Ringkasan pembayaran</h2>
-            <div class="invoice-mobile-meta">
-                <span>Status <strong>{{ $paymentStateLabels[$paymentState] }}</strong></span>
-                <span>Total invoice <strong>{{ $formatAmount($invoice->total) }}</strong></span>
-                <span>Total dibayar <strong>{{ $formatAmount($totalPaid) }}</strong></span>
-                <span>Sisa pembayaran <strong>{{ $formatAmount($balanceDue) }}</strong></span>
+            <div class="payment-summary-grid" aria-label="Ringkasan nilai pembayaran">
+                <div class="payment-summary-card">
+                    <span>Total invoice</span>
+                    <strong>{{ $formatAmount($invoice->total) }}</strong>
+                </div>
+                <div class="payment-summary-card">
+                    <span>Total dibayar</span>
+                    <strong>{{ $formatAmount($totalPaid) }}</strong>
+                </div>
+                <div class="payment-summary-card {{ $paymentState === 'paid' ? 'payment-summary-card-settled' : 'payment-summary-card-balance' }}">
+                    <span>Sisa pembayaran</span>
+                    <strong>{{ $formatAmount($balanceDue) }}</strong>
+                    <small>{{ $paymentStateLabels[$paymentState] }}</small>
+                </div>
             </div>
             @if ($invoice->hasLegacyPaidStatus() && $totalPaid === 0)
                 <p class="field-help">Status lunas ini berasal dari catatan lama; nominal pembayaran sebelumnya belum tercatat.</p>
@@ -114,30 +177,28 @@
                     <button class="button button-secondary" type="submit">Catat pembayaran</button>
                 </form>
             @endif
-            @if ($invoice->payments->isNotEmpty())
-                <h3>Riwayat pembayaran</h3>
-                <div class="activity-list">
-                    @foreach ($invoice->payments as $payment)
-                        <div class="activity-row">
-                            <strong>{{ $formatAmount($payment->amount) }} · {{ $payment->paid_at->format('d/m/Y') }}</strong>
-                            @if ($payment->reference)<span>Referensi: {{ $payment->reference }}</span>@endif
-                            @if ($payment->notes)<span>{{ $payment->notes }}</span>@endif
-                            <small>Dicatat oleh {{ $payment->recorder->name }} · {{ $payment->created_at->format('d/m/Y H:i') }}</small>
-                        </div>
+            <h3>Riwayat pembayaran dan pengiriman</h3>
+            @if ($paymentDeliveryTimeline->isNotEmpty())
+                <ol class="payment-delivery-timeline" aria-label="Riwayat pembayaran dan pengiriman invoice">
+                    @foreach ($paymentDeliveryTimeline as $timelineEntry)
+                        <li class="payment-delivery-timeline-entry payment-delivery-timeline-{{ $timelineEntry['kind'] }}">
+                            <span class="payment-delivery-timeline-marker" aria-hidden="true"></span>
+                            <div class="payment-delivery-timeline-content">
+                                <div class="payment-delivery-timeline-heading">
+                                    <strong>{{ $timelineEntry['title'] }}</strong>
+                                    <span class="payment-delivery-timeline-status payment-delivery-timeline-status-{{ $timelineEntry['status_class'] }}">{{ $timelineEntry['status'] }}</span>
+                                </div>
+                                @if ($timelineEntry['amount'])<strong class="payment-delivery-timeline-amount">{{ $timelineEntry['amount'] }}</strong>@endif
+                                <span>{{ $timelineEntry['detail'] }}</span>
+                                @if ($timelineEntry['reference'])<span>Referensi: {{ $timelineEntry['reference'] }}</span>@endif
+                                @if ($timelineEntry['notes'])<span>{{ $timelineEntry['notes'] }}</span>@endif
+                                <time datetime="{{ $timelineEntry['sort_at']->toIso8601String() }}">{{ $timelineEntry['date'] }}</time>
+                            </div>
+                        </li>
                     @endforeach
-                </div>
-            @endif
-            @if ($invoice->reminders->isNotEmpty())
-                <h3>Riwayat pengingat pembayaran</h3>
-                <div class="activity-list">
-                    @foreach ($invoice->reminders as $reminder)
-                        <div class="activity-row">
-                            <strong>{{ $reminder->reminder_type === 'due_today' ? 'Pengingat saat jatuh tempo' : 'Pengingat 3 hari sebelum jatuh tempo' }} · {{ $reminder->status === 'sent' ? 'Terkirim' : ($reminder->status === 'failed' ? 'Gagal' : 'Menunggu') }}</strong>
-                            <span>Penerima: {{ $reminder->recipient }}</span>
-                            <small>{{ $reminder->sent_at ? 'Terkirim '.$reminder->sent_at->format('d/m/Y H:i') : 'Tanggal pengingat '.$reminder->sent_for->format('d/m/Y') }}</small>
-                        </div>
-                    @endforeach
-                </div>
+                </ol>
+            @else
+                <p class="muted">Belum ada pembayaran atau pengiriman email yang tercatat.</p>
             @endif
         </section>
     @endif
@@ -223,9 +284,11 @@
             @endforeach
         </div></section>
     @endif
-    <section class="panel no-print"><h2>Aktivitas invoice</h2><div class="activity-list">
-        @foreach ($invoice->activities as $activity)
-            <div class="activity-row"><strong>{{ $activityLabels[$activity->event] ?? str_replace('_', ' ', ucfirst($activity->event)) }}</strong><span>{{ $activity->reason ?: '' }}</span><small>{{ $activity->actor->name }} · {{ $activity->created_at->format('d/m/Y H:i') }}</small></div>
-        @endforeach
-    </div></section>
+    @if ($invoiceActivities->isNotEmpty())
+        <section class="panel no-print"><h2>Aktivitas invoice</h2><div class="activity-list">
+            @foreach ($invoiceActivities as $activity)
+                <div class="activity-row"><strong>{{ $activityLabels[$activity->event] ?? str_replace('_', ' ', ucfirst($activity->event)) }}</strong><span>{{ $activity->reason ?: '' }}</span><small>{{ $activity->actor?->name ?? 'Sistem' }} · {{ $activity->created_at->format('d/m/Y H:i') }}</small></div>
+            @endforeach
+        </div></section>
+    @endif
 @endsection

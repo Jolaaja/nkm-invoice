@@ -232,7 +232,15 @@ class InvoiceController extends Controller
         return $request->query('inline') === '1' ? $pdf->stream($filename) : $pdf->download($filename);
     }
 
-    public function pdfPreview(Invoice $invoice): Response
+    public function pdfPreview(Invoice $invoice): View
+    {
+        $this->authorize('view', $invoice);
+        abort_unless($invoice->status === 'draft', 404);
+
+        return view('invoices.pdf-preview', compact('invoice'));
+    }
+
+    public function pdfPreviewFile(Invoice $invoice): Response
     {
         $this->authorize('view', $invoice);
         abort_unless($invoice->status === 'draft', 404);

@@ -39,6 +39,18 @@
     }
 @endphp
 
+@section('header-actions')
+    <div class="topbar-language-control">
+        <label class="sr-only" for="document_language">Bahasa invoice</label>
+        <select id="document_language" name="document_language" form="invoice-editor-form" required aria-describedby="document-language-help">
+            <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
+            <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
+        </select>
+        <span id="document-language-help" class="sr-only">Bahasa yang digunakan pada pratinjau dan PDF.</span>
+    </div>
+    <button id="print-invoice-preview" class="button button-secondary preview-print-button" type="button">Cetak / Unduh PDF</button>
+@endsection
+
 @section('content')
     <div class="page-heading compact-heading editor-heading">
         <div>
@@ -48,15 +60,6 @@
             <p class="muted">Isi pelanggan dan rincian invoice, simpan sebagai draft, lalu terbitkan setelah diperiksa.</p>
         </div>
         <div class="heading-actions">
-            <div class="invoice-language-control">
-                <label for="document_language">Bahasa invoice</label>
-                <select id="document_language" name="document_language" form="invoice-editor-form" required aria-describedby="document-language-help">
-                    <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
-                    <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
-                </select>
-                <span id="document-language-help" class="sr-only">Bahasa yang digunakan pada pratinjau dan PDF.</span>
-                @error('document_language')<span class="field-help" role="alert">{{ $message }}</span>@enderror
-            </div>
             <span class="status status-draft">{{ $invoice->exists ? 'Belum diterbitkan' : 'Invoice baru' }}</span>
         </div>
     </div>
@@ -238,8 +241,7 @@
             </section>
             <footer class="invoice-footer"><span id="preview-thank-you">Terima kasih atas kepercayaan Anda.</span><span>Pratinjau · NKM</span></footer>
         </article>
-        <p class="preview-footnote">Nilai pratinjau adalah perkiraan; server menghitung ulang saat menyimpan. Cetak tersedia di sini, sedangkan unduh PDF tersedia setelah invoice diterbitkan.</p>
-        <button id="print-invoice-preview" class="button button-secondary preview-print-button" type="button">Cetak pratinjau</button>
+        <p class="preview-footnote">Nilai pratinjau adalah perkiraan; server menghitung ulang saat menyimpan. Untuk hasil cetak bersih, pilih kertas A4 dan nonaktifkan opsi "Headers and footers" pada dialog cetak.</p>
         <button class="button button-secondary preview-back-button" type="button">Kembali ke form</button>
         <button class="button button-primary preview-save-button" type="submit" form="invoice-editor-form">{{ $invoice->exists ? 'Simpan perubahan' : 'Simpan draft' }}</button>
     </aside>

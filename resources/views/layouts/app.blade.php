@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Beranda') · NKM Invoice</title>
+    @include('partials.theme-init')
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body class="app-body @yield('body-class')">
@@ -35,6 +36,13 @@
         <header class="site-header">
             <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="app-sidebar" data-sidebar-toggle><span aria-hidden="true">☰</span><span class="sr-only">Buka menu</span></button>
             <div class="topbar-title"><span>CV NADIA KARYA MANDIRI</span><strong>@yield('title', 'Beranda')</strong></div>
+            <div class="topbar-actions">
+                @yield('header-actions')
+                <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Aktifkan mode malam">
+                    <span class="theme-toggle-icon" data-theme-toggle-icon aria-hidden="true">☾</span>
+                    <span class="theme-toggle-label" data-theme-toggle-label>Mode malam</span>
+                </button>
+            </div>
             @unless (request()->routeIs('invoices.create', 'invoices.edit', 'dashboard', 'invoices.index'))
                 <a class="button button-primary topbar-create" href="{{ route('invoices.create') }}"><span aria-hidden="true">＋</span> Buat invoice</a>
             @endunless
@@ -69,6 +77,23 @@
         };
         toggle.addEventListener('click', () => setSidebarOpen(!sidebar.classList.contains('is-open')));
         close.addEventListener('click', () => setSidebarOpen(false));
+        const themeToggle = document.querySelector('[data-theme-toggle]');
+        const setTheme = (theme, persist = false) => {
+            const isDark = theme === 'dark';
+            document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+            themeToggle.setAttribute('aria-pressed', String(isDark));
+            themeToggle.setAttribute('aria-label', isDark ? 'Aktifkan mode terang' : 'Aktifkan mode malam');
+            themeToggle.querySelector('[data-theme-toggle-icon]').textContent = isDark ? '☼' : '☾';
+            themeToggle.querySelector('[data-theme-toggle-label]').textContent = isDark ? 'dark' : 'light';
+
+            if (persist) {
+                localStorage.setItem('nkm-invoice-theme', isDark ? 'dark' : 'light');
+            }
+        };
+        setTheme(document.documentElement.dataset.theme);
+        themeToggle.addEventListener('click', () => {
+            setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+        });
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
                 setSidebarOpen(false);

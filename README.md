@@ -15,6 +15,7 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 - Kalkulasi Rupiah dilakukan dan divalidasi di server. Tidak ada pajak atau diskon.
 - Cetak tersedia melalui tampilan invoice, sedangkan PDF A4 dapat dipratinjau secara privat sebelum penerbitan dan diunduh setelah diterbitkan; akses memerlukan sesi Admin dan tidak ada tautan berbagi publik. Pengiriman email mencatat penerima dan waktu kirim, dan Admin dapat mengirim ulang dari detail invoice. PDF memuat data penjual/pelanggan, instruksi pembayaran, dan nomor halaman.
 - Waktu aplikasi menggunakan `Asia/Jakarta`; tampilan tanggal menggunakan format Indonesia.
+- Antarmuka menyediakan mode malam yang mengikuti preferensi sistem pada kunjungan pertama dan mengingat pilihan pengguna di browser; tampilan invoice/PDF dan hasil cetak tetap berwarna putih.
 
 ## Menjalankan lokal
 

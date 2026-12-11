@@ -92,6 +92,7 @@ class InvoiceWorkflowTest extends TestCase
         $this->get(route('invoices.show', $invoice))->assertRedirect(route('login'));
         $this->get(route('invoices.pdf', $invoice))->assertRedirect(route('login'));
         $this->get(route('invoices.pdf-preview', $invoice))->assertRedirect(route('login'));
+        $this->get(route('invoices.pdf-preview.file', $invoice))->assertRedirect(route('login'));
     }
 
     public function test_inactive_accounts_cannot_log_in_and_are_logged_out_on_next_request(): void
@@ -111,6 +112,7 @@ class InvoiceWorkflowTest extends TestCase
 
     public function test_login_attempts_are_rate_limited(): void
     {
+        $this->get(route('login'))->assertOk()->assertSee('nkm-invoice-theme');
         $this->post(route('login.store'), ['email' => 'limited@example.test', 'password' => 'incorrect'])
             ->assertSessionHasErrors('email');
 
@@ -185,7 +187,12 @@ class InvoiceWorkflowTest extends TestCase
             ->assertSee('Bahasa invoice')
             ->assertSee('Jenis invoice')
             ->assertSee('Semua pilihan tetap berupa invoice komersial.')
-            ->assertSee('Cetak pratinjau')
+            ->assertSee('Cetak / Unduh PDF')
+            ->assertSee('topbar-actions')
+            ->assertSee('form="invoice-editor-form"', false)
+            ->assertSee('Headers and footers')
+            ->assertSee('data-theme-toggle', false)
+            ->assertSee('nkm-invoice-theme')
             ->assertSee('name="customer_name"', false)
             ->assertDontSee('name="customer_id"', false)
             ->assertDontSee('Kelola pelanggan')
@@ -460,6 +467,11 @@ class InvoiceWorkflowTest extends TestCase
         $this->actingAs($admin)->get(route('invoices.show', $invoice))
             ->assertOk()
             ->assertSee('Sisa pembayaran')
+            ->assertSee('Total invoice')
+            ->assertSee('Total dibayar')
+            ->assertSee('class="payment-summary-grid"', false)
+            ->assertSee('Rp 175.000')
+            ->assertSee('Rp 0')
             ->assertSee('Catat pembayaran');
 
         $this->post(route('invoices.payments.store', $invoice), [
@@ -487,6 +499,20 @@ class InvoiceWorkflowTest extends TestCase
             'amount' => 50000,
             'reference' => 'TRF-001',
         ]);
+        $this->get(route('invoices.index'))
+            ->assertOk()
+            ->assertSee('invoice-mobile-payment', false)
+            ->assertSee('Dibayar sebagian')
+            ->assertSee('Sisa pembayaran')
+            ->assertSee('Rp 125.000');
+        $this->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('Riwayat pembayaran dan pengiriman')
+            ->assertSee('class="payment-delivery-timeline"', false)
+            ->assertSee('Pembayaran diterima')
+            ->assertSee('Rp 50.000')
+            ->assertSee('Referensi: TRF-001')
+            ->assertSee('Tercatat');
 
         $this->post(route('invoices.payments.store', $invoice), [
             'amount' => 125000,
@@ -553,24 +579,54 @@ class InvoiceWorkflowTest extends TestCase
             ['billing@example.test', 'billing@example.test'],
             $invoice->activities()->where('event', 'email_sent')->latest('id')->get()->pluck('details')->pluck('recipient')->all(),
         );
-        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('billing@example.test');
+        $this->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('Riwayat pembayaran dan pengiriman')
+            ->assertSee('Invoice dikirim melalui email')
+            ->assertSee('Terkirim')
+            ->assertSee('billing@example.test');
     }
 
     public function test_draft_pdf_preview_is_private_and_does_not_issue_the_invoice(): void
     {
         $admin = $this->user();
         $customer = $this->customer($admin);
-        $this->profile();
+        $company = $this->profile();
         $this->actingAs($admin)->post(route('invoices.store'), $this->invoicePayload($customer))->assertRedirect();
         $invoice = Invoice::query()->latest('id')->firstOrFail();
 
-        $response = $this->get(route('invoices.pdf-preview', $invoice));
+        $previewPage = $this->get(route('invoices.pdf-preview', $invoice));
+        $previewPage->assertOk()
+            ->assertSee('Kembali ke detail invoice')
+            ->assertSee('Invoice belum diterbitkan')
+            ->assertSee('Draft — belum resmi.')
+            ->assertSee(route('invoices.pdf-preview.file', $invoice));
+
+        $response = $this->get(route('invoices.pdf-preview.file', $invoice));
         $response->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+        $invoice->load('items')->setAttribute('number', 'PRATINJAU');
+        $previewHtml = view('invoices.pdf', [
+            'invoice' => $invoice,
+            'company' => $company->only([
+                'name', 'business_description', 'address', 'email', 'phone', 'website', 'logo_path',
+                'payment_instructions', 'tax_id', 'business_registration_number', 'bank_name',
+                'bank_account_number', 'bank_account_name',
+            ]),
+            'logoData' => '',
+            'templateName' => $invoice->template,
+        ])->render();
+        $this->assertStringContainsString('PRATINJAU DRAFT · BELUM DITERBITKAN', $previewHtml);
+        $this->assertStringContainsString('PRATINJAU', $previewHtml);
         $this->assertSame('draft', $invoice->fresh()->status);
         $this->assertNull($invoice->fresh()->number);
 
         $this->get(route('invoices.pdf-preview', $this->createIssuedInvoice($admin, $customer)))->assertNotFound();
+
+        $staff = $this->user('staff');
+        $this->actingAs($staff)->get(route('invoices.pdf-preview', $invoice))->assertForbidden();
+        $this->get(route('invoices.pdf-preview.file', $invoice))->assertForbidden();
     }
 
     public function test_due_reminders_are_sent_once_only_to_customers_with_an_outstanding_balance(): void
@@ -617,6 +673,11 @@ class InvoiceWorkflowTest extends TestCase
             'status' => 'sent',
         ]);
         $this->assertDatabaseMissing('invoice_reminders', ['invoice_id' => $paid->id]);
+        $this->get(route('invoices.show', $dueToday))
+            ->assertOk()
+            ->assertSee('Pengingat saat jatuh tempo')
+            ->assertSee('Penerima: billing@example.test')
+            ->assertSee('Terkirim');
     }
 
     public function test_correction_requires_admin_approval_and_replacement_gets_new_number(): void

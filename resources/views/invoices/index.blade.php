@@ -62,7 +62,18 @@
                         <span class="invoice-category-badge">{{ trans('invoice.document.categories.'.$invoice->invoice_category, [], 'id') }}</span>
                         <div class="invoice-mobile-customer">{{ data_get($invoice->customer_snapshot, 'name') ?: ($invoice->customer?->name ?? '—') }}</div>
                         <div class="invoice-mobile-meta"><span>Tanggal <strong>{{ $invoice->issued_at->format('d/m/Y') }}</strong></span><span>Total <strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></span></div>
-                        @if ($invoice->number)<div class="invoice-mobile-meta"><span>Pembayaran <strong>{{ $paymentStateLabels[$paymentState] }}</strong></span><span>Sisa <strong>Rp {{ number_format($invoice->balanceDue(), 0, ',', '.') }}</strong></span></div>@endif
+                        @if ($invoice->number)
+                            <div class="invoice-mobile-payment invoice-mobile-payment-{{ $paymentState }}" aria-label="Status pembayaran dan sisa invoice">
+                                <div class="invoice-mobile-payment-heading">
+                                    <span>Pembayaran</span>
+                                    <strong class="invoice-mobile-payment-status">{{ $paymentStateLabels[$paymentState] }}</strong>
+                                </div>
+                                <div class="invoice-mobile-payment-balance">
+                                    <span>Sisa pembayaran</span>
+                                    <strong>Rp {{ number_format($invoice->balanceDue(), 0, ',', '.') }}</strong>
+                                </div>
+                            </div>
+                        @endif
                         @if ($invoice->due_at)<div class="invoice-mobile-meta"><span>Jatuh tempo <strong>{{ $invoice->due_at->format('d/m/Y') }} @if ($isPastDue) · Lewat, konfirmasi pembayaran @endif</strong></span></div>@endif
                         <div class="invoice-mobile-actions">
                             <a class="button button-secondary button-small" href="{{ route('invoices.show', $invoice) }}">Lihat invoice</a>

@@ -66,9 +66,13 @@
         .invoice-template-minimal .bill { background: #fff; border: 1px solid #e2e9e5; }
         .invoice-template-minimal th { background: #fff; border-bottom: 2px solid #243b53; color: #243b53; }
         .invoice-template-minimal .grand td { border-color: #243b53; color: #243b53; }
+        .draft-notice { background: #fff6e8; border: 1px solid #edcf9f; color: #805417; font-size: 8pt; font-weight: bold; margin-bottom: 12px; padding: 8px 10px; text-align: center; }
     </style>
 </head>
 <body class="invoice-template-{{ $templateName }}">
+    @if ($invoice->status === 'draft')
+        <div class="draft-notice">{{ $documentLanguage === 'en' ? 'DRAFT PREVIEW · NOT ISSUED' : 'PRATINJAU DRAFT · BELUM DITERBITKAN' }}</div>
+    @endif
     <div class="head">
         <div class="title"><span class="label">CV NADIA KARYA MANDIRI</span><h1>{{ $documentLabels['commercial_title'] }}</h1></div>
         <div class="number"><span class="label">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number }}</strong><span class="category-badge">{{ $invoiceCategory }}</span><p>{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</p>@if ($invoice->due_at)<p>{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</p>@endif</div>

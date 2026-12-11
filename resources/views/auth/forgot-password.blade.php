@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pemulihan kata sandi · NKM Invoice</title><link rel="stylesheet" href="{{ asset('css/app.css') }}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pemulihan kata sandi · NKM Invoice</title>@include('partials.theme-init')<link rel="stylesheet" href="{{ asset('css/app.css') }}"></head>
 <body class="auth-page"><main class="auth-card auth-card-standalone">
     <a class="brand auth-brand" href="{{ route('login') }}"><img class="brand-mark" src="{{ asset('images/nkm-logo-mark.png') }}" alt=""><span><strong>NKM</strong><small>INVOICE OFFICE</small></span></a>
     <p class="eyebrow">BANTUAN AKUN</p><h1>Lupa kata sandi?</h1>
