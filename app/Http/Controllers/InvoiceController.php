@@ -2,19 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\InvoiceDeliveryMail;
 use App\Models\CompanyProfile;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use App\Services\InvoiceCalculator;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdfDocument;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class InvoiceController extends Controller
 {
@@ -30,6 +36,7 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::query()
             ->with(['customer', 'creator'])
+            ->withSum('payments', 'amount')
             ->when(! $request->user()->isAdmin(), fn (Builder $query) => $query->where('created_by', $request->user()->id))
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
                 $query->where('number', 'like', '%'.$search.'%')
@@ -49,7 +56,7 @@ class InvoiceController extends Controller
     public function create(): View
     {
         return view('invoices.form', [
-            'invoice' => new Invoice(['template' => 'classic', 'document_language' => 'id', 'invoice_category' => 'general', 'issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Pembayaran dalam 14 hari sejak tanggal invoice.']),
+            'invoice' => new Invoice(['template' => 'classic', 'document_language' => 'id', 'invoice_category' => 'general', 'issued_at' => today(), 'due_at' => today()->addDays(14), 'payment_terms' => 'Contoh: Pembayaran dalam 14 hari sejak tanggal invoice.']),
             'company' => CompanyProfile::query()->first(),
         ]);
     }
@@ -72,7 +79,12 @@ class InvoiceController extends Controller
                 'payment_terms' => $validated['payment_terms'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'subtotal' => $calculated['subtotal'],
-                'total' => $calculated['subtotal'],
+                'discount_type' => 'none',
+                'discount_value' => 0,
+                'discount_amount' => 0,
+                'tax_rate' => 0,
+                'tax_amount' => 0,
+                'total' => $calculated['total'],
                 'customer_snapshot' => $this->customerSnapshot($validated),
             ]);
 
@@ -80,7 +92,7 @@ class InvoiceController extends Controller
             $invoice->activities()->create([
                 'actor_id' => $request->user()->id,
                 'event' => 'draft_created',
-                'details' => ['line_count' => count($calculated['items']), 'total' => $calculated['subtotal']],
+                'details' => ['line_count' => count($calculated['items']), 'subtotal' => $calculated['subtotal'], 'total' => $calculated['total']],
             ]);
 
             return $invoice;
@@ -92,7 +104,11 @@ class InvoiceController extends Controller
     public function show(Request $request, Invoice $invoice): View
     {
         $this->authorize('view', $invoice);
-        $invoice->load(['items', 'customer', 'creator', 'issuer', 'activities.actor', 'changeRequests.requester', 'changeRequests.decider']);
+        $invoice->load([
+            'items', 'customer', 'creator', 'issuer', 'activities.actor',
+            'changeRequests.requester', 'changeRequests.decider', 'payments.recorder', 'reminders',
+        ]);
+        $invoice->loadSum('payments', 'amount');
 
         return view('invoices.show', compact('invoice'));
     }
@@ -129,7 +145,12 @@ class InvoiceController extends Controller
                 'payment_terms' => $validated['payment_terms'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'subtotal' => $calculated['subtotal'],
-                'total' => $calculated['subtotal'],
+                'discount_type' => 'none',
+                'discount_value' => 0,
+                'discount_amount' => 0,
+                'tax_rate' => 0,
+                'tax_amount' => 0,
+                'total' => $calculated['total'],
                 'customer_snapshot' => $this->customerSnapshot($validated),
             ]);
 
@@ -138,7 +159,7 @@ class InvoiceController extends Controller
             $lockedInvoice->activities()->create([
                 'actor_id' => $request->user()->id,
                 'event' => 'draft_updated',
-                'details' => ['line_count' => count($calculated['items']), 'total' => $calculated['subtotal']],
+                'details' => ['line_count' => count($calculated['items']), 'subtotal' => $calculated['subtotal'], 'total' => $calculated['total']],
             ]);
         });
 
@@ -157,13 +178,19 @@ class InvoiceController extends Controller
 
             $sequence = DB::table('invoice_sequences')->where('id', 1)->lockForUpdate()->first();
             abort_if(! $sequence, 500, 'Penghitung nomor invoice belum tersedia.');
-            $number = 'NKM/INV/'.str_pad((string) $sequence->next_number, 4, '0', STR_PAD_LEFT);
+            $prefix = trim((string) ($company->invoice_number_prefix ?: 'NKM/INV'), '/');
+            $padding = max(1, min(10, (int) ($company->invoice_number_padding ?: 4)));
+            $number = $prefix.'/'.str_pad((string) $sequence->next_number, $padding, '0', STR_PAD_LEFT);
             DB::table('invoice_sequences')->where('id', 1)->update([
                 'next_number' => $sequence->next_number + 1,
                 'updated_at' => now(),
             ]);
 
-            $companySnapshot = $company->only(['name', 'business_description', 'address', 'email', 'phone', 'website', 'logo_path', 'payment_instructions']);
+            $companySnapshot = $company->only([
+                'name', 'business_description', 'address', 'email', 'phone', 'website', 'logo_path',
+                'payment_instructions', 'tax_id', 'business_registration_number', 'bank_name',
+                'bank_account_number', 'bank_account_name',
+            ]);
             $companySnapshot['business_description'] = $company->business_description ?: CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION;
 
             $lockedInvoice->update([
@@ -199,54 +226,119 @@ class InvoiceController extends Controller
     {
         $this->authorize('view', $invoice);
         abort_unless($invoice->number && $invoice->company_snapshot, 404);
-        $invoice->load('items');
-
-        $company = $invoice->company_snapshot->getArrayCopy();
-        $logoData = $this->logoData($company['logo_path'] ?? null);
-        $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
-        $pdf = Pdf::loadView('invoices.pdf', compact('invoice', 'company', 'logoData', 'templateName'))
-            ->setPaper('a4', 'portrait');
-        $filename = preg_replace('/[^A-Za-z0-9-]/', '-', $invoice->number).'.pdf';
+        $pdf = $this->invoicePdf($invoice);
+        $filename = $this->invoicePdfFilename($invoice);
 
         return $request->query('inline') === '1' ? $pdf->stream($filename) : $pdf->download($filename);
     }
 
-    public function updatePaymentStatus(Request $request, Invoice $invoice): RedirectResponse
+    public function pdfPreview(Invoice $invoice): Response
+    {
+        $this->authorize('view', $invoice);
+        abort_unless($invoice->status === 'draft', 404);
+        $company = CompanyProfile::query()->first();
+        abort_if(! $company, 422, 'Lengkapi profil perusahaan sebelum membuat pratinjau PDF.');
+
+        $companySnapshot = $company->only([
+            'name', 'business_description', 'address', 'email', 'phone', 'website', 'logo_path',
+            'payment_instructions', 'tax_id', 'business_registration_number', 'bank_name',
+            'bank_account_number', 'bank_account_name',
+        ]);
+        $companySnapshot['business_description'] = $company->business_description ?: CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION;
+        $invoice->setAttribute('number', 'PRATINJAU');
+
+        return $this->invoicePdf($invoice, $companySnapshot)->stream('pratinjau-invoice-'.$invoice->id.'.pdf');
+    }
+
+    public function recordPayment(Request $request, Invoice $invoice): RedirectResponse
     {
         $validated = $request->validate([
-            'payment_status' => ['nullable', 'string', 'max:100'],
+            'amount' => ['required', 'integer', 'min:1', 'max:1000000000000000000'],
+            'paid_at' => ['required', 'date', 'before_or_equal:today'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         DB::transaction(function () use ($request, $invoice, $validated): void {
             $lockedInvoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
-            abort_unless($lockedInvoice->number && $lockedInvoice->status !== 'draft', 409, 'Status pembayaran hanya dapat dicatat pada invoice yang sudah diterbitkan.');
+            abort_unless($lockedInvoice->status === 'issued', 409, 'Pembayaran hanya dapat dicatat pada invoice yang masih berstatus terbit.');
 
-            $previousStatus = $lockedInvoice->payment_status;
-            $paymentStatus = trim((string) ($validated['payment_status'] ?? ''));
-            $paymentStatus = $paymentStatus === '' ? null : $paymentStatus;
+            $amount = (int) $validated['amount'];
+            $balanceDue = $lockedInvoice->balanceDue();
 
-            if ($previousStatus === $paymentStatus) {
-                return;
+            if ($amount > $balanceDue) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Nominal pembayaran tidak boleh melebihi sisa pembayaran sebesar Rp '.number_format($balanceDue, 0, ',', '.').'.',
+                ]);
             }
 
-            $lockedInvoice->update(['payment_status' => $paymentStatus]);
+            $newBalanceDue = $balanceDue - $amount;
+
+            InvoicePayment::query()->create([
+                'invoice_id' => $lockedInvoice->id,
+                'recorded_by' => $request->user()->id,
+                'amount' => $amount,
+                'paid_at' => $validated['paid_at'],
+                'reference' => $validated['reference'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $lockedInvoice->update([
+                'payment_status' => $newBalanceDue === 0 ? 'Lunas' : 'Dibayar sebagian',
+            ]);
             $lockedInvoice->activities()->create([
                 'actor_id' => $request->user()->id,
-                'event' => 'payment_status_updated',
-                'reason' => 'Status pembayaran diubah dari "'.($previousStatus ?: 'Belum diatur').'" menjadi "'.($paymentStatus ?: 'Belum diatur').'".',
+                'event' => 'payment_recorded',
                 'details' => [
-                    'previous_status' => $previousStatus,
-                    'payment_status' => $paymentStatus,
+                    'amount' => $amount,
+                    'paid_at' => $validated['paid_at'],
+                    'balance_due' => $newBalanceDue,
+                    'reference' => $validated['reference'] ?? null,
                 ],
             ]);
         });
 
-        return redirect()->route('invoices.show', $invoice)->with('status', 'Status pembayaran berhasil disimpan.');
+        return redirect()->route('invoices.show', $invoice)->with('status', 'Pembayaran berhasil dicatat.');
+    }
+
+    public function sendEmail(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->authorize('view', $invoice);
+        abort_unless($invoice->status === 'issued' && $invoice->number && $invoice->company_snapshot, 409, 'Hanya invoice terbit yang dapat dikirim.');
+
+        $recipient = trim((string) data_get($invoice->customer_snapshot, 'email'));
+        abort_if(! filter_var($recipient, FILTER_VALIDATE_EMAIL), 422, 'Alamat email pelanggan tidak tersedia atau tidak valid.');
+
+        try {
+            Mail::to($recipient)->send(new InvoiceDeliveryMail(
+                invoice: $invoice,
+                pdfContents: $this->invoicePdf($invoice)->output(),
+                pdfFilename: $this->invoicePdfFilename($invoice),
+            ));
+        } catch (TransportExceptionInterface) {
+            $invoice->activities()->create([
+                'actor_id' => $request->user()->id,
+                'event' => 'email_delivery_failed',
+                'reason' => 'Pengiriman invoice gagal; email dapat dicoba kembali.',
+                'details' => ['recipient' => $recipient, 'failure_code' => 'mail_transport_failed'],
+            ]);
+
+            return back()->withErrors(['delivery' => 'Email invoice gagal dikirim. Periksa konfigurasi email dan coba lagi.']);
+        }
+
+        $invoice->activities()->create([
+            'actor_id' => $request->user()->id,
+            'event' => 'email_sent',
+            'reason' => 'Invoice dikirim melalui email ke '.$recipient.'.',
+            'details' => ['recipient' => $recipient],
+        ]);
+
+        return back()->with('status', 'Invoice dan PDF berhasil dikirim melalui email ke '.$recipient.'.');
     }
 
     private function validatedInvoice(Request $request): array
     {
-        return $request->validate([
+        $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_address' => ['nullable', 'string', 'max:2000'],
             'customer_email' => ['nullable', 'email', 'max:255'],
@@ -265,6 +357,8 @@ class InvoiceController extends Controller
             'items.*.unit' => ['nullable', 'string', 'max:30'],
             'items.*.unit_price' => ['required', 'integer', 'min:0', 'max:1000000000'],
         ]);
+
+        return $validated;
     }
 
     private function customerSnapshot(array $validated): array
@@ -275,6 +369,25 @@ class InvoiceController extends Controller
             'email' => $validated['customer_email'] ?? null,
             'phone' => $validated['customer_phone'] ?? null,
         ];
+    }
+
+    private function invoicePdf(Invoice $invoice, ?array $companyOverride = null): DomPdfDocument
+    {
+        $companySnapshot = $companyOverride ?? $invoice->company_snapshot?->getArrayCopy();
+        abort_unless($companySnapshot && ($invoice->number || $companyOverride), 404);
+        $invoice->loadMissing('items');
+
+        $company = $companySnapshot;
+        $logoData = $this->logoData($company['logo_path'] ?? null);
+        $templateName = in_array($invoice->template, ['classic', 'modern', 'minimal'], true) ? $invoice->template : 'classic';
+
+        return Pdf::loadView('invoices.pdf', compact('invoice', 'company', 'logoData', 'templateName'))
+            ->setPaper('a4', 'portrait');
+    }
+
+    private function invoicePdfFilename(Invoice $invoice): string
+    {
+        return preg_replace('/[^A-Za-z0-9-]/', '-', $invoice->number).'.pdf';
     }
 
     private function logoData(?string $path): string

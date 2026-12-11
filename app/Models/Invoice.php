@@ -13,6 +13,11 @@ class Invoice extends Model
         'number',
         'status',
         'payment_status',
+        'discount_type',
+        'discount_value',
+        'discount_amount',
+        'tax_rate',
+        'tax_amount',
         'template',
         'document_language',
         'invoice_category',
@@ -40,6 +45,10 @@ class Invoice extends Model
             'published_at' => 'datetime',
             'subtotal' => 'integer',
             'total' => 'integer',
+            'discount_value' => 'decimal:2',
+            'discount_amount' => 'integer',
+            'tax_rate' => 'decimal:2',
+            'tax_amount' => 'integer',
             'customer_snapshot' => AsArrayObject::class,
             'company_snapshot' => AsArrayObject::class,
         ];
@@ -78,5 +87,56 @@ class Invoice extends Model
     public function changeRequests(): HasMany
     {
         return $this->hasMany(InvoiceChangeRequest::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(InvoiceReminder::class)->latest();
+    }
+
+    public function totalPaid(): int
+    {
+        if ($this->relationLoaded('payments')) {
+            return (int) $this->payments->sum('amount');
+        }
+
+        return (int) ($this->payments_sum_amount ?? $this->payments()->sum('amount'));
+    }
+
+    public function balanceDue(): int
+    {
+        if ($this->hasLegacyPaidStatus()) {
+            return 0;
+        }
+
+        return max(0, $this->total - $this->totalPaid());
+    }
+
+    public function paymentState(): string
+    {
+        if ($this->hasLegacyPaidStatus() || $this->totalPaid() >= $this->total) {
+            return 'paid';
+        }
+
+        return $this->totalPaid() > 0 ? 'partially_paid' : 'unpaid';
+    }
+
+    public function isPastDue(): bool
+    {
+        if ($this->status !== 'issued' || ! $this->due_at || ! $this->due_at->lt(today())) {
+            return false;
+        }
+
+        return $this->paymentState() !== 'paid';
+    }
+
+    public function hasLegacyPaidStatus(): bool
+    {
+        return in_array(mb_strtolower(trim((string) $this->payment_status)), ['lunas', 'dibayar', 'paid', 'paid in full', 'fully paid', 'settled'], true);
     }
 }

@@ -31,7 +31,7 @@
                 <svg viewBox="0 0 48 48"><circle cx="24" cy="17" r="8"></circle><path d="M8 43c.8-9.4 7-15 16-15s15.2 5.6 16 15"></path></svg>
             </div>
             <div class="auth-preview-card">
-                <span class="auth-preview-label">CONTOH TOTAL TAGIHAN</span>
+                <span class="auth-preview-label">CONTOH TOTAL INVOICE</span>
                 <span class="auth-preview-line"></span>
                 <span class="auth-preview-number">Rp 12.500.000</span>
                 <span class="auth-preview-caption">Tersusun rapi dan siap dicetak.</span>

@@ -4,6 +4,7 @@
 
 @section('content')
     @php($statusLabels = ['draft' => 'Belum diterbitkan', 'issued' => 'Diterbitkan', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'])
+    @php($paymentStateLabels = ['unpaid' => 'Belum dibayar', 'partially_paid' => 'Dibayar sebagian', 'paid' => 'Lunas'])
     <section class="page-heading">
         <div><p class="eyebrow">INVOICE NKM</p><h1>Invoice</h1><p class="muted">Cari invoice, periksa status, dan buka dokumennya.</p></div>
         <a class="button button-primary" href="{{ route('invoices.create') }}">＋ Buat invoice</a>
@@ -31,16 +32,19 @@
         @else
             <div class="table-panel-heading"><div><strong>Daftar invoice</strong><span>{{ $invoices->total() }} invoice ditemukan</span></div></div>
             <div class="table-wrap invoice-list-table"><table>
-                <thead><tr><th>Nomor invoice</th><th>Pelanggan</th><th>Tanggal</th><th class="amount-column">Total</th><th>Status invoice</th><th>Status pembayaran</th><th><span class="sr-only">Aksi</span></th></tr></thead>
+                <thead><tr><th>Nomor invoice</th><th>Pelanggan</th><th>Tanggal</th><th>Jatuh tempo</th><th class="amount-column">Total</th><th>Status invoice</th><th>Status pembayaran</th><th><span class="sr-only">Aksi</span></th></tr></thead>
                 <tbody>
                 @foreach ($invoices as $invoice)
+                    @php($isPastDue = $invoice->isPastDue())
+                    @php($paymentState = $invoice->paymentState())
                     <tr>
                         <td data-label="Nomor invoice"><strong>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</strong><br><span class="invoice-category-badge">{{ trans('invoice.document.categories.'.$invoice->invoice_category, [], 'id') }}</span></td>
                         <td data-label="Pelanggan">{{ data_get($invoice->customer_snapshot, 'name') ?: ($invoice->customer?->name ?? '—') }}</td>
                         <td data-label="Tanggal">{{ $invoice->issued_at->format('d/m/Y') }}</td>
+                        <td data-label="Jatuh tempo">{{ $invoice->due_at?->format('d/m/Y') ?: '—' }} @if ($isPastDue)<span class="status status-overdue">Lewat · konfirmasi</span>@endif</td>
                         <td data-label="Total" class="amount-column"><strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></td>
                         <td data-label="Status"><span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span></td>
-                        <td data-label="Status pembayaran">{{ $invoice->number ? ($invoice->payment_status ?: 'Belum diatur') : '—' }}</td>
+                        <td data-label="Status pembayaran">{{ $invoice->number ? $paymentStateLabels[$paymentState].' · Sisa Rp '.number_format($invoice->balanceDue(), 0, ',', '.') : '—' }}</td>
                         <td class="table-actions"><a class="text-link" href="{{ route('invoices.show', $invoice) }}">Buka</a>@if ($invoice->number)<a class="text-link" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>@endif</td>
                     </tr>
                 @endforeach
@@ -48,6 +52,8 @@
             </table></div>
             <div class="invoice-mobile-list">
                 @foreach ($invoices as $invoice)
+                    @php($isPastDue = $invoice->isPastDue())
+                    @php($paymentState = $invoice->paymentState())
                     <article class="invoice-mobile-card">
                         <div class="invoice-mobile-heading">
                             <strong>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</strong>
@@ -56,7 +62,8 @@
                         <span class="invoice-category-badge">{{ trans('invoice.document.categories.'.$invoice->invoice_category, [], 'id') }}</span>
                         <div class="invoice-mobile-customer">{{ data_get($invoice->customer_snapshot, 'name') ?: ($invoice->customer?->name ?? '—') }}</div>
                         <div class="invoice-mobile-meta"><span>Tanggal <strong>{{ $invoice->issued_at->format('d/m/Y') }}</strong></span><span>Total <strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></span></div>
-                        @if ($invoice->number)<div class="invoice-mobile-meta"><span>Status pembayaran <strong>{{ $invoice->payment_status ?: 'Belum diatur' }}</strong></span></div>@endif
+                        @if ($invoice->number)<div class="invoice-mobile-meta"><span>Pembayaran <strong>{{ $paymentStateLabels[$paymentState] }}</strong></span><span>Sisa <strong>Rp {{ number_format($invoice->balanceDue(), 0, ',', '.') }}</strong></span></div>@endif
+                        @if ($invoice->due_at)<div class="invoice-mobile-meta"><span>Jatuh tempo <strong>{{ $invoice->due_at->format('d/m/Y') }} @if ($isPastDue) · Lewat, konfirmasi pembayaran @endif</strong></span></div>@endif
                         <div class="invoice-mobile-actions">
                             <a class="button button-secondary button-small" href="{{ route('invoices.show', $invoice) }}">Lihat invoice</a>
                             @if ($invoice->number)<a class="button button-quiet button-small" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>@endif

@@ -21,6 +21,7 @@ class CompanyProfileController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $profile = CompanyProfile::query()->first() ?? new CompanyProfile;
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'business_description' => ['required', 'string', 'max:500'],
@@ -29,10 +30,18 @@ class CompanyProfileController extends Controller
             'phone' => ['nullable', 'string', 'max:80'],
             'website' => ['nullable', 'url', 'max:255'],
             'payment_instructions' => ['nullable', 'string', 'max:2000'],
+            'tax_id' => ['nullable', 'string', 'max:40'],
+            'business_registration_number' => ['nullable', 'string', 'max:40'],
+            'bank_name' => ['nullable', 'string', 'max:120'],
+            'bank_account_number' => ['nullable', 'string', 'max:80'],
+            'bank_account_name' => ['nullable', 'string', 'max:160'],
+            'invoice_number_prefix' => ['sometimes', 'required', 'string', 'max:40', 'regex:/^[A-Za-z0-9](?:[A-Za-z0-9._\\/-]*[A-Za-z0-9])?$/'],
+            'invoice_number_padding' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+        $validated['invoice_number_prefix'] = trim($validated['invoice_number_prefix'] ?? $profile->invoice_number_prefix ?: 'NKM/INV', '/');
+        $validated['invoice_number_padding'] = $validated['invoice_number_padding'] ?? $profile->invoice_number_padding ?: 4;
 
-        $profile = CompanyProfile::query()->first() ?? new CompanyProfile;
         $oldLogo = $profile->logo_path;
         $profile->fill(collect($validated)->except('logo')->all());
 

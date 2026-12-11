@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Mail\InvoiceDeliveryMail;
+use App\Mail\InvoiceDueReminderMail;
 use App\Models\CompanyProfile;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
@@ -88,6 +91,7 @@ class InvoiceWorkflowTest extends TestCase
         auth()->logout();
         $this->get(route('invoices.show', $invoice))->assertRedirect(route('login'));
         $this->get(route('invoices.pdf', $invoice))->assertRedirect(route('login'));
+        $this->get(route('invoices.pdf-preview', $invoice))->assertRedirect(route('login'));
     }
 
     public function test_inactive_accounts_cannot_log_in_and_are_logged_out_on_next_request(): void
@@ -272,7 +276,7 @@ class InvoiceWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Referensi tambahan (opsional)')
             ->assertSee('type="text"', false)
-            ->assertSee('tidak ada daftar pesanan atau pilihan otomatis')
+            ->assertSee('Ketik nomor kontrak atau keterangan lain jika diperlukan.')
             ->assertSee('PO-OPS-2026-001')
             ->assertSee('value="rit"', false);
         $this->get(route('invoices.show', $invoice))
@@ -396,6 +400,31 @@ class InvoiceWorkflowTest extends TestCase
         }
     }
 
+    public function test_admin_can_configure_invoice_number_format_without_changing_existing_numbers(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $this->profile();
+        $this->actingAs($admin)->put(route('admin.company.update'), [
+            'name' => 'CV Nadia Karya Mandiri',
+            'business_description' => CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION,
+            'address' => 'Jakarta, Indonesia',
+            'invoice_number_prefix' => 'NKM-OPS',
+            'invoice_number_padding' => 3,
+        ])->assertRedirect();
+
+        $this->post(route('invoices.store'), $this->invoicePayload($customer))->assertRedirect();
+        $invoice = Invoice::query()->latest('id')->firstOrFail();
+        $this->post(route('invoices.issue', $invoice))->assertRedirect();
+        $this->assertSame('NKM-OPS/001', $invoice->fresh()->number);
+
+        CompanyProfile::query()->firstOrFail()->update([
+            'invoice_number_prefix' => 'NKM-NEW',
+            'invoice_number_padding' => 6,
+        ]);
+        $this->assertSame('NKM-OPS/001', $invoice->fresh()->number);
+    }
+
     public function test_issued_invoice_cannot_be_edited_and_pdf_is_private_and_generated(): void
     {
         $owner = $this->user();
@@ -418,41 +447,58 @@ class InvoiceWorkflowTest extends TestCase
         $this->actingAs($otherAdmin)->get(route('invoices.pdf', $invoice))->assertOk();
     }
 
-    public function test_admin_manually_updates_payment_status_and_records_the_change_without_editing_invoice_document(): void
+    public function test_admin_can_record_partial_and_full_payments_with_auditable_balances(): void
     {
         $admin = $this->user();
         $customer = $this->customer($admin);
         $invoice = $this->createIssuedInvoice($admin, $customer, [
-            'issued_at' => '2020-01-01',
-            'due_at' => '2020-01-15',
+            'issued_at' => today()->subDays(14)->toDateString(),
+            'due_at' => today()->addDays(14)->toDateString(),
         ]);
 
         $this->assertNull($invoice->payment_status);
         $this->actingAs($admin)->get(route('invoices.show', $invoice))
             ->assertOk()
-            ->assertSee('Status pembayaran')
-            ->assertSee('Belum diatur');
+            ->assertSee('Sisa pembayaran')
+            ->assertSee('Catat pembayaran');
 
-        $this->patch(route('invoices.payment-status.update', $invoice), [
-            'payment_status' => 'Terlambat - menunggu konfirmasi',
+        $this->post(route('invoices.payments.store', $invoice), [
+            'amount' => 50000,
+            'paid_at' => today()->toDateString(),
+            'reference' => 'TRF-001',
+            'notes' => 'Pembayaran tahap pertama',
         ])->assertRedirect(route('invoices.show', $invoice));
 
         $invoice->refresh();
-        $this->assertSame('Terlambat - menunggu konfirmasi', $invoice->payment_status);
+        $this->assertSame('Dibayar sebagian', $invoice->payment_status);
+        $this->assertSame(50000, $invoice->totalPaid());
+        $this->assertSame(125000, $invoice->balanceDue());
         $this->assertSame('issued', $invoice->status);
         $this->assertSame('NKM/INV/0001', $invoice->number);
         $this->assertSame(175000, $invoice->total);
         $this->assertDatabaseHas('invoice_activities', [
             'invoice_id' => $invoice->id,
             'actor_id' => $admin->id,
-            'event' => 'payment_status_updated',
-            'reason' => 'Status pembayaran diubah dari "Belum diatur" menjadi "Terlambat - menunggu konfirmasi".',
+            'event' => 'payment_recorded',
+        ]);
+        $this->assertDatabaseHas('invoice_payments', [
+            'invoice_id' => $invoice->id,
+            'recorded_by' => $admin->id,
+            'amount' => 50000,
+            'reference' => 'TRF-001',
         ]);
 
-        $this->get(route('invoices.index'))->assertOk()->assertSee('Terlambat - menunggu konfirmasi');
+        $this->post(route('invoices.payments.store', $invoice), [
+            'amount' => 125000,
+            'paid_at' => today()->toDateString(),
+        ])->assertRedirect(route('invoices.show', $invoice));
+
+        $this->assertSame('Lunas', $invoice->fresh()->payment_status);
+        $this->assertSame(0, $invoice->fresh()->balanceDue());
+        $this->get(route('invoices.index'))->assertOk()->assertSee('Lunas');
     }
 
-    public function test_only_admins_can_update_payment_status_and_drafts_cannot_have_a_payment_status(): void
+    public function test_payment_entry_is_admin_only_rejects_drafts_and_prevents_overpayment(): void
     {
         $admin = $this->user();
         $customer = $this->customer($admin);
@@ -462,15 +508,115 @@ class InvoiceWorkflowTest extends TestCase
         $draft = Invoice::query()->latest('id')->firstOrFail();
 
         $this->actingAs($staff)
-            ->patch(route('invoices.payment-status.update', $invoice), ['payment_status' => 'Lunas'])
+            ->post(route('invoices.payments.store', $invoice), [
+                'amount' => 1,
+                'paid_at' => today()->toDateString(),
+            ])
             ->assertForbidden();
 
         $this->actingAs($admin)
-            ->patch(route('invoices.payment-status.update', $draft), ['payment_status' => 'Lunas'])
+            ->post(route('invoices.payments.store', $draft), [
+                'amount' => 1,
+                'paid_at' => today()->toDateString(),
+            ])
             ->assertStatus(409);
 
-        $this->patch(route('invoices.payment-status.update', $invoice), ['payment_status' => str_repeat('x', 101)])
-            ->assertSessionHasErrors('payment_status');
+        $this->post(route('invoices.payments.store', $invoice), [
+            'amount' => $invoice->total + 1,
+            'paid_at' => today()->toDateString(),
+        ])->assertSessionHasErrors('amount');
+
+        $this->post(route('invoices.payments.store', $invoice), [
+            'amount' => 1000,
+            'paid_at' => today()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('paid_at');
+
+        $this->assertDatabaseCount('invoice_payments', 0);
+    }
+
+    public function test_admin_can_resend_invoice_email_and_each_successful_recipient_is_recorded(): void
+    {
+        Mail::fake();
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $invoice = $this->createIssuedInvoice($admin, $customer);
+        $this->actingAs($admin);
+
+        $this->post(route('invoices.email', $invoice))->assertRedirect();
+        $this->post(route('invoices.email', $invoice))->assertRedirect();
+
+        Mail::assertSent(InvoiceDeliveryMail::class, fn (InvoiceDeliveryMail $mail): bool => $mail->invoice->is($invoice)
+            && $mail->pdfFilename === 'NKM-INV-0001.pdf'
+            && $mail->hasTo('billing@example.test'));
+        $this->assertCount(2, Mail::sent(InvoiceDeliveryMail::class));
+        $this->assertSame(
+            ['billing@example.test', 'billing@example.test'],
+            $invoice->activities()->where('event', 'email_sent')->latest('id')->get()->pluck('details')->pluck('recipient')->all(),
+        );
+        $this->get(route('invoices.show', $invoice))->assertOk()->assertSee('billing@example.test');
+    }
+
+    public function test_draft_pdf_preview_is_private_and_does_not_issue_the_invoice(): void
+    {
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $this->profile();
+        $this->actingAs($admin)->post(route('invoices.store'), $this->invoicePayload($customer))->assertRedirect();
+        $invoice = Invoice::query()->latest('id')->firstOrFail();
+
+        $response = $this->get(route('invoices.pdf-preview', $invoice));
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertSame('draft', $invoice->fresh()->status);
+        $this->assertNull($invoice->fresh()->number);
+
+        $this->get(route('invoices.pdf-preview', $this->createIssuedInvoice($admin, $customer)))->assertNotFound();
+    }
+
+    public function test_due_reminders_are_sent_once_only_to_customers_with_an_outstanding_balance(): void
+    {
+        Mail::fake();
+        $admin = $this->user();
+        $customer = $this->customer($admin);
+        $today = today();
+        $threeDaysAhead = $this->createIssuedInvoice($admin, $customer, [
+            'issued_at' => $today->copy()->subDays(14)->toDateString(),
+            'due_at' => $today->copy()->addDays(3)->toDateString(),
+        ]);
+        $dueToday = $this->createIssuedInvoice($admin, $customer, [
+            'issued_at' => $today->copy()->subDays(14)->toDateString(),
+            'due_at' => $today->toDateString(),
+        ]);
+        $paid = $this->createIssuedInvoice($admin, $customer, [
+            'issued_at' => $today->copy()->subDays(14)->toDateString(),
+            'due_at' => $today->copy()->addDays(3)->toDateString(),
+        ]);
+        $this->actingAs($admin)->post(route('invoices.payments.store', $threeDaysAhead), [
+            'amount' => 50000,
+            'paid_at' => $today->toDateString(),
+        ])->assertRedirect();
+        $this->post(route('invoices.payments.store', $paid), [
+            'amount' => $paid->total,
+            'paid_at' => $today->toDateString(),
+        ])->assertRedirect();
+
+        $this->artisan('app:send-invoice-due-reminders')->assertExitCode(0);
+        $this->artisan('app:send-invoice-due-reminders')->assertExitCode(0);
+
+        Mail::assertSent(InvoiceDueReminderMail::class, fn (InvoiceDueReminderMail $mail): bool => $mail->invoice->is($threeDaysAhead)
+            && $mail->reminderType === 'three_days_before'
+            && $mail->balanceDue === 125000
+            && str_contains($mail->render(), 'Rp 125.000'));
+        Mail::assertSent(InvoiceDueReminderMail::class, fn (InvoiceDueReminderMail $mail): bool => $mail->invoice->is($dueToday)
+            && $mail->reminderType === 'due_today');
+        $this->assertCount(2, Mail::sent(InvoiceDueReminderMail::class));
+        $this->assertDatabaseCount('invoice_reminders', 2);
+        $this->assertDatabaseHas('invoice_reminders', [
+            'invoice_id' => $threeDaysAhead->id,
+            'recipient' => 'billing@example.test',
+            'status' => 'sent',
+        ]);
+        $this->assertDatabaseMissing('invoice_reminders', ['invoice_id' => $paid->id]);
     }
 
     public function test_correction_requires_admin_approval_and_replacement_gets_new_number(): void

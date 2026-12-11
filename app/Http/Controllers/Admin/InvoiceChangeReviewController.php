@@ -53,6 +53,11 @@ class InvoiceChangeReviewController extends Controller
                     'notes' => $invoice->notes,
                     'subtotal' => $invoice->subtotal,
                     'total' => $invoice->total,
+                    'discount_type' => $invoice->discount_type,
+                    'discount_value' => $invoice->discount_value,
+                    'discount_amount' => $invoice->discount_amount,
+                    'tax_rate' => $invoice->tax_rate,
+                    'tax_amount' => $invoice->tax_amount,
                     'customer_snapshot' => $invoice->customer_snapshot->getArrayCopy(),
                 ]);
                 $replacementDraft->items()->createMany($invoice->items->map(fn ($item): array => [

@@ -16,6 +16,7 @@
         $formatAmount = fn (int $amount): string => $documentLanguage === 'en'
             ? 'IDR '.number_format($amount, 0, '.', ',')
             : 'Rp '.number_format($amount, 0, ',', '.');
+        $formatRate = fn ($rate): string => rtrim(rtrim(number_format((float) $rate, 2, $documentLanguage === 'en' ? '.' : ',', $documentLanguage === 'en' ? ',' : '.'), '0'), $documentLanguage === 'en' ? '.' : ',');
         $formatDate = fn ($date): string => $documentLanguage === 'en' ? $date->format('F j, Y') : $date->format('d/m/Y');
         $formatQuantity = fn ($quantity): string => rtrim(rtrim(
             number_format((float) $quantity, 3, $documentLanguage === 'en' ? '.' : ',', $documentLanguage === 'en' ? ',' : '.'),
@@ -23,16 +24,47 @@
         ), $documentLanguage === 'en' ? '.' : ',');
         $statusLabels = ['draft' => 'Belum diterbitkan', 'issued' => 'Diterbitkan', 'correction_pending' => 'Menunggu koreksi', 'cancellation_pending' => 'Menunggu pembatalan', 'cancelled' => 'Dibatalkan', 'replaced' => 'Digantikan'];
         $changeLabels = ['correction' => 'Koreksi', 'cancellation' => 'Pembatalan', 'pending' => 'Menunggu keputusan', 'approved' => 'Disetujui', 'rejected' => 'Ditolak'];
-        $activityLabels = ['draft_created' => 'Invoice disimpan', 'draft_updated' => 'Invoice diperbarui', 'issued' => 'Invoice diterbitkan', 'payment_status_updated' => 'Status pembayaran diperbarui', 'correction_requested' => 'Permintaan koreksi dikirim', 'cancellation_requested' => 'Permintaan pembatalan dikirim', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Invoice pengganti dibuat', 'replaced' => 'Invoice digantikan'];
+        $paymentStateLabels = ['unpaid' => 'Belum dibayar', 'partially_paid' => 'Dibayar sebagian', 'paid' => 'Lunas'];
+        $activityLabels = ['draft_created' => 'Invoice disimpan', 'draft_updated' => 'Invoice diperbarui', 'issued' => 'Invoice diterbitkan', 'email_sent' => 'Invoice dikirim melalui email', 'email_delivery_failed' => 'Pengiriman invoice gagal', 'payment_recorded' => 'Pembayaran dicatat', 'correction_requested' => 'Permintaan koreksi dikirim', 'cancellation_requested' => 'Permintaan pembatalan dikirim', 'correction_approved' => 'Koreksi disetujui', 'cancellation_approved' => 'Pembatalan disetujui', 'correction_rejected' => 'Koreksi ditolak', 'cancellation_rejected' => 'Pembatalan ditolak', 'correction_draft_created' => 'Invoice pengganti dibuat', 'replaced' => 'Invoice digantikan'];
+        $whatsAppPhone = preg_replace('/\D+/', '', (string) ($customer['phone'] ?? $invoice->customer?->phone ?? ''));
+        if (str_starts_with($whatsAppPhone, '0062')) {
+            $whatsAppPhone = substr($whatsAppPhone, 2);
+        } elseif (str_starts_with($whatsAppPhone, '620')) {
+            $whatsAppPhone = '62'.substr($whatsAppPhone, 3);
+        } elseif (str_starts_with($whatsAppPhone, '0')) {
+            $whatsAppPhone = '62'.substr($whatsAppPhone, 1);
+        } elseif (str_starts_with($whatsAppPhone, '8')) {
+            $whatsAppPhone = '62'.$whatsAppPhone;
+        }
+        if (strlen($whatsAppPhone) < 8 || strlen($whatsAppPhone) > 15) {
+            $whatsAppPhone = '';
+        }
+        $whatsAppMessage = $documentLanguage === 'en'
+            ? 'Hello, please see invoice '.$invoice->number.' for '.$formatAmount($invoice->total).($invoice->due_at ? ', due '.$formatDate($invoice->due_at) : '').'. I will attach the invoice PDF here.'
+            : 'Halo, silakan periksa invoice '.$invoice->number.' sebesar '.$formatAmount($invoice->total).($invoice->due_at ? ', jatuh tempo '.$formatDate($invoice->due_at) : '').'. PDF invoice akan saya lampirkan di sini.';
+        $whatsAppUrl = $whatsAppPhone ? 'https://wa.me/'.$whatsAppPhone.'?text='.rawurlencode($whatsAppMessage) : null;
+        $isPastDue = $invoice->isPastDue();
+        $paymentState = $invoice->paymentState();
+        $totalPaid = $invoice->totalPaid();
+        $balanceDue = $invoice->balanceDue();
     @endphp
     <div class="page-heading compact-heading no-print">
         <div><p class="eyebrow">RINCIAN INVOICE</p><h1>{{ $invoice->number ?: 'Belum diterbitkan #'.$invoice->id }}</h1><p class="muted">Dibuat oleh {{ $invoice->creator->name }} · {{ $invoice->created_at->format('d/m/Y H:i') }}</p></div>
         <div class="heading-actions">
             <span class="status status-{{ $invoice->status }}">{{ $statusLabels[$invoice->status] ?? $invoice->status }}</span>
             @can('update', $invoice)<a class="button button-secondary" href="{{ route('invoices.edit', $invoice) }}">Lanjutkan invoice</a>@endcan
+            @if ($invoice->status === 'draft')
+                <a class="button button-secondary" href="{{ route('invoices.pdf-preview', $invoice) }}" target="_blank" rel="noopener noreferrer">Pratinjau PDF</a>
+            @endif
             @if ($invoice->number)
                 <a class="button button-secondary" href="{{ route('invoices.pdf', $invoice) }}">Unduh PDF</a>
                 <button class="button button-primary" type="button" data-print-invoice>Cetak</button>
+            @endif
+            @if ($invoice->status === 'issued' && ! empty($customer['email']))
+                <form method="POST" action="{{ route('invoices.email', $invoice) }}" onsubmit="return confirm('Kirim invoice dan PDF ke alamat email yang ditampilkan?');">@csrf<span class="field-help">Tujuan: <strong>{{ $customer['email'] }}</strong></span><button class="button button-primary" type="submit">Kirim email + PDF</button></form>
+            @endif
+            @if ($invoice->status === 'issued' && $whatsAppUrl)
+                <a class="button button-secondary" href="{{ $whatsAppUrl }}" target="_blank" rel="noopener noreferrer">Siapkan WhatsApp</a>
             @endif
             @can('issue', $invoice)
                 <form method="POST" action="{{ route('invoices.issue', $invoice) }}" onsubmit="return confirm('Terbitkan invoice ini? Setelah diterbitkan, isi invoice tidak dapat diedit.');">@csrf<button class="button button-primary" type="submit">Terbitkan invoice</button></form>
@@ -40,43 +72,106 @@
         </div>
     </div>
     @if ($invoice->status === 'draft')
-        <div class="alert alert-warning draft-next-step no-print"><div><strong>Langkah berikutnya: periksa lalu terbitkan.</strong><p>Draft ini belum memiliki nomor resmi dan belum dikirim ke pelanggan. Pastikan nama, tanggal, dan total sudah benar. Setelah diterbitkan, isi invoice terkunci.</p></div>@can('issue', $invoice)<a class="button button-primary" href="#invoice-document">Periksa invoice</a>@endcan</div>
+        <div class="alert alert-warning draft-next-step no-print"><div><strong>Langkah berikutnya: periksa lalu terbitkan.</strong><p>Draft ini belum memiliki nomor resmi dan belum dikirim ke pelanggan. Pastikan nama, tanggal, dan total sudah benar. Setelah diterbitkan, isi invoice terkunci.</p></div>@can('issue', $invoice)<a class="button button-primary" href="{{ route('invoices.pdf-preview', $invoice) }}" target="_blank" rel="noopener noreferrer">Periksa PDF</a>@endcan</div>
     @endif
     @if (in_array($invoice->status, ['correction_pending', 'cancellation_pending'], true))
         <div class="alert alert-warning no-print"><strong>Permintaan sedang ditinjau Admin.</strong> Invoice tidak dapat diubah selama proses ini.</div>
     @endif
-    @if ($invoice->number)
+    @if ($invoice->status === 'issued' && $whatsAppUrl)
+        <p class="field-help no-print">WhatsApp akan membuka pesan siap kirim. Unduh PDF di atas dan lampirkan sendiri pada chat.</p>
+    @endif
+    @if ($isPastDue)
+        <div class="alert alert-warning overdue-reminder no-print"><strong>Jatuh tempo telah lewat.</strong> Catat pembayaran yang diterima; pengingat otomatis hanya dikirim untuk invoice yang masih memiliki sisa pembayaran.</div>
+    @endif
+    @if ($invoice->number && $invoice->status === 'issued')
         <section class="panel no-print">
-            <p class="eyebrow">CATATAN PEMBAYARAN</p>
-            <h2>Status pembayaran</h2>
-            <p class="muted">Status ini diisi Admin dan tidak berubah otomatis berdasarkan tanggal jatuh tempo.</p>
-            <form method="POST" action="{{ route('invoices.payment-status.update', $invoice) }}" class="stack-form">
+            <p class="eyebrow">PEMBAYARAN</p>
+            <h2>Ringkasan pembayaran</h2>
+            <div class="invoice-mobile-meta">
+                <span>Status <strong>{{ $paymentStateLabels[$paymentState] }}</strong></span>
+                <span>Total invoice <strong>{{ $formatAmount($invoice->total) }}</strong></span>
+                <span>Total dibayar <strong>{{ $formatAmount($totalPaid) }}</strong></span>
+                <span>Sisa pembayaran <strong>{{ $formatAmount($balanceDue) }}</strong></span>
+            </div>
+            @if ($invoice->hasLegacyPaidStatus() && $totalPaid === 0)
+                <p class="field-help">Status lunas ini berasal dari catatan lama; nominal pembayaran sebelumnya belum tercatat.</p>
+            @endif
+            @if ($balanceDue > 0)
+                <form method="POST" action="{{ route('invoices.payments.store', $invoice) }}" class="stack-form">
                 @csrf
-                @method('PATCH')
-                <label for="payment_status">Status atau keterangan pembayaran</label>
-                <input id="payment_status" name="payment_status" type="text" maxlength="100" value="{{ old('payment_status', $invoice->payment_status) }}" placeholder="Contoh: Belum dibayar, Sebagian, Lunas, Terlambat">
-                @error('payment_status')<span class="field-help" role="alert">{{ $message }}</span>@enderror
-                <span class="field-help">Contoh: Belum dibayar, Dibayar sebagian, atau Lunas. Perubahan akan dicatat.</span>
-                <div><span class="status">{{ $invoice->payment_status ?: 'Belum diatur' }}</span></div>
-                <button class="button button-secondary" type="submit">Simpan keterangan</button>
-            </form>
+                    <label for="payment-amount">Nominal diterima (Rupiah) <span class="required">*</span></label>
+                    <input id="payment-amount" name="amount" type="number" min="1" max="{{ $balanceDue }}" step="1" inputmode="numeric" value="{{ old('amount') }}" required>
+                    @error('amount')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+                    <label for="payment-date">Tanggal pembayaran <span class="required">*</span></label>
+                    <input id="payment-date" name="paid_at" type="date" max="{{ today()->toDateString() }}" value="{{ old('paid_at', today()->toDateString()) }}" required>
+                    @error('paid_at')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+                    <label for="payment-reference">Referensi pembayaran</label>
+                    <input id="payment-reference" name="reference" type="text" maxlength="120" value="{{ old('reference') }}" placeholder="Contoh: nomor bukti transfer">
+                    @error('reference')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+                    <label for="payment-notes">Catatan</label>
+                    <textarea id="payment-notes" name="notes" rows="2" maxlength="2000">{{ old('notes') }}</textarea>
+                    @error('notes')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+                    <button class="button button-secondary" type="submit">Catat pembayaran</button>
+                </form>
+            @endif
+            @if ($invoice->payments->isNotEmpty())
+                <h3>Riwayat pembayaran</h3>
+                <div class="activity-list">
+                    @foreach ($invoice->payments as $payment)
+                        <div class="activity-row">
+                            <strong>{{ $formatAmount($payment->amount) }} · {{ $payment->paid_at->format('d/m/Y') }}</strong>
+                            @if ($payment->reference)<span>Referensi: {{ $payment->reference }}</span>@endif
+                            @if ($payment->notes)<span>{{ $payment->notes }}</span>@endif
+                            <small>Dicatat oleh {{ $payment->recorder->name }} · {{ $payment->created_at->format('d/m/Y H:i') }}</small>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+            @if ($invoice->reminders->isNotEmpty())
+                <h3>Riwayat pengingat pembayaran</h3>
+                <div class="activity-list">
+                    @foreach ($invoice->reminders as $reminder)
+                        <div class="activity-row">
+                            <strong>{{ $reminder->reminder_type === 'due_today' ? 'Pengingat saat jatuh tempo' : 'Pengingat 3 hari sebelum jatuh tempo' }} · {{ $reminder->status === 'sent' ? 'Terkirim' : ($reminder->status === 'failed' ? 'Gagal' : 'Menunggu') }}</strong>
+                            <span>Penerima: {{ $reminder->recipient }}</span>
+                            <small>{{ $reminder->sent_at ? 'Terkirim '.$reminder->sent_at->format('d/m/Y H:i') : 'Tanggal pengingat '.$reminder->sent_for->format('d/m/Y') }}</small>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
     @endif
     <article id="invoice-document" class="invoice-paper invoice-document invoice-template-{{ $templateName }}" lang="{{ $documentLanguage }}">
-        <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span>{{ $documentLabels['commercial_title'] }}</span></div>
         <header class="invoice-head">
-            <div class="seller-block">
-                <img class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
-                <h2>{{ $company['name'] ?? 'Profil perusahaan belum disimpan' }}</h2>
-                <p class="company-description">{{ ($company['business_description'] ?? null) ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
-                <p>{{ $company['address'] ?? '' }}</p>
-                @if (!empty($company['email']))<p>{{ $company['email'] }}</p>@endif
-                @if (!empty($company['phone']))<p>{{ $company['phone'] }}</p>@endif
-                @if (!empty($company['website']))<p>{{ $company['website'] }}</p>@endif
+            <div class="invoice-title-block">
+                <span class="eyebrow">CV NADIA KARYA MANDIRI</span>
+                <h2>{{ $documentLabels['commercial_title'] }}</h2>
             </div>
-            <div class="invoice-number-block"><span class="eyebrow">{{ $documentLabels['invoice_number'] }}</span><strong>{{ $invoice->number ?: 'DRAFT' }}</strong><span class="invoice-category-badge">{{ $invoiceCategory }}</span><span class="muted">{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</span>@if ($invoice->due_at)<span class="muted">{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</span>@endif</div>
+            <div class="invoice-number-block">
+                <span class="eyebrow">{{ $documentLabels['invoice_number'] }}</span>
+                <strong>{{ $invoice->number ?: 'DRAFT' }}</strong>
+                <span class="invoice-category-badge">{{ $invoiceCategory }}</span>
+                <span class="muted">{{ $documentLabels['issue_date'] }}: {{ $formatDate($invoice->issued_at) }}</span>
+                @if ($invoice->due_at)<span class="muted">{{ $documentLabels['due_date'] }}: {{ $formatDate($invoice->due_at) }}</span>@endif
+            </div>
         </header>
-        <section class="bill-to"><span class="eyebrow">{{ $documentLabels['billed_to'] }}</span><h3>{{ $customer['name'] ?? $invoice->customer?->name ?? '—' }}</h3>@if (!empty($customer['address']))<p>{!! nl2br(e($customer['address'])) !!}</p>@endif @if (!empty($customer['email']))<p>{{ $customer['email'] }}</p>@endif @if (!empty($customer['phone']))<p>{{ $customer['phone'] }}</p>@endif</section>
+        <section class="invoice-parties">
+            <div class="invoice-party invoice-party-seller">
+                <span class="eyebrow">{{ $documentLabels['from'] }}</span>
+                <img class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
+                <div class="seller-block">
+                    <h2>{{ $company['name'] ?? 'Profil perusahaan belum disimpan' }}</h2>
+                    <p class="company-description">{{ ($company['business_description'] ?? null) ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
+                    <p>{{ $company['address'] ?? '' }}</p>
+                    @if (!empty($company['email']))<p>{{ $company['email'] }}</p>@endif
+                    @if (!empty($company['phone']))<p>{{ $company['phone'] }}</p>@endif
+                    @if (!empty($company['website']))<p>{{ $company['website'] }}</p>@endif
+                    @if (!empty($company['tax_id']))<p>NPWP: {{ $company['tax_id'] }}</p>@endif
+                    @if (!empty($company['business_registration_number']))<p>NIB: {{ $company['business_registration_number'] }}</p>@endif
+                </div>
+            </div>
+            <div class="invoice-party bill-to"><span class="eyebrow">{{ $documentLabels['billed_to'] }}</span><h3>{{ $customer['name'] ?? $invoice->customer?->name ?? '-' }}</h3>@if (!empty($customer['address']))<p>{!! nl2br(e($customer['address'])) !!}</p>@endif @if (!empty($customer['email']))<p>{{ $customer['email'] }}</p>@endif @if (!empty($customer['phone']))<p>{{ $customer['phone'] }}</p>@endif</div>
+        </section>
         @if ($invoice->purchase_order_number)<p class="purchase-order-reference"><span class="eyebrow">{{ $documentLabels['purchase_order'] }}</span><strong>{{ $invoice->purchase_order_number }}</strong></p>@endif
         <div class="invoice-lines"><table>
             <thead><tr><th>{{ $documentLabels['description'] }}</th><th class="number-cell">{{ $documentLabels['quantity'] }}</th><th class="unit-cell">{{ $documentLabels['unit'] }}</th><th class="number-cell">{{ $documentLabels['unit_price'] }}</th><th class="number-cell">{{ $documentLabels['amount'] }}</th></tr></thead>
@@ -84,11 +179,22 @@
                 <tr><td>{{ $item->description }}</td><td class="number-cell">{{ $formatQuantity($item->quantity) }}</td><td class="unit-cell">{{ $item->unit ?: '—' }}</td><td class="number-cell">{{ $formatAmount($item->unit_price) }}</td><td class="number-cell">{{ $formatAmount($item->line_total) }}</td></tr>
             @endforeach</tbody>
         </table></div>
-        <div class="invoice-total"><div class="total-row"><span>{{ $documentLabels['subtotal'] }}</span><strong>{{ $formatAmount($invoice->subtotal) }}</strong></div><div class="total-row grand-total"><span>{{ $documentLabels['total'] }}</span><strong>{{ $formatAmount($invoice->total) }}</strong></div></div>
-        @if ($invoice->payment_terms || !empty($company['payment_instructions']) || $invoice->notes)
+        <div class="invoice-total">
+            <div class="total-row"><span>{{ $documentLabels['subtotal'] }}</span><strong>{{ $formatAmount($invoice->subtotal) }}</strong></div>
+            @if ($invoice->discount_amount > 0)<div class="total-row"><span>{{ $documentLabels['discount'] }}</span><strong>- {{ $formatAmount($invoice->discount_amount) }}</strong></div>@endif
+            @if ($invoice->tax_amount > 0)<div class="total-row"><span>{{ $documentLabels['tax'] }} ({{ $formatRate($invoice->tax_rate) }}%)</span><strong>{{ $formatAmount($invoice->tax_amount) }}</strong></div>@endif
+            <div class="total-row grand-total"><span>{{ $documentLabels['total'] }}</span><strong>{{ $formatAmount($invoice->total) }}</strong></div>
+        </div>
+        @if ($invoice->payment_terms || !empty($company['bank_name']) || !empty($company['bank_account_number']) || !empty($company['bank_account_name']) || !empty($company['payment_instructions']) || $invoice->notes)
             <section class="invoice-notes">
                 @if ($invoice->payment_terms)<h4>{{ $documentLabels['payment_terms'] }}</h4><p>{!! nl2br(e($invoice->payment_terms)) !!}</p>@endif
-                @if (!empty($company['payment_instructions']))<h4>{{ $documentLabels['payment_information'] }}</h4><p>{!! nl2br(e($company['payment_instructions'])) !!}</p>@endif
+                @if (!empty($company['bank_name']) || !empty($company['bank_account_number']) || !empty($company['bank_account_name']) || !empty($company['payment_instructions']))
+                    <h4>{{ $documentLabels['payment_information'] }}</h4>
+                    @if (!empty($company['bank_name']))<p>{{ $documentLabels['bank'] }}: {{ $company['bank_name'] }}</p>@endif
+                    @if (!empty($company['bank_account_number']))<p>{{ $documentLabels['account_number'] }}: {{ $company['bank_account_number'] }}</p>@endif
+                    @if (!empty($company['bank_account_name']))<p>{{ $documentLabels['account_name'] }}: {{ $company['bank_account_name'] }}</p>@endif
+                    @if (!empty($company['payment_instructions']))<p>{!! nl2br(e($company['payment_instructions'])) !!}</p>@endif
+                @endif
                 @if ($invoice->notes)<h4>{{ $documentLabels['notes'] }}</h4><p>{!! nl2br(e($invoice->notes)) !!}</p>@endif
             </section>
         @endif

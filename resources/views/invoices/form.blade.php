@@ -45,16 +45,25 @@
             <a class="editor-back-link" href="{{ route('invoices.index') }}">← Kembali ke daftar invoice</a>
             <p class="eyebrow">PEMBUATAN INVOICE NKM</p>
             <h1>{{ $invoice->exists ? 'Lanjutkan invoice' : 'Buat invoice baru' }}</h1>
-            <p class="muted">Isi pelanggan dan rincian tagihan, simpan sebagai draft, lalu terbitkan setelah diperiksa.</p>
+            <p class="muted">Isi pelanggan dan rincian invoice, simpan sebagai draft, lalu terbitkan setelah diperiksa.</p>
         </div>
         <div class="heading-actions">
+            <div class="invoice-language-control">
+                <label for="document_language">Bahasa invoice</label>
+                <select id="document_language" name="document_language" form="invoice-editor-form" required aria-describedby="document-language-help">
+                    <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
+                    <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
+                </select>
+                <span id="document-language-help" class="sr-only">Bahasa yang digunakan pada pratinjau dan PDF.</span>
+                @error('document_language')<span class="field-help" role="alert">{{ $message }}</span>@enderror
+            </div>
             <span class="status status-draft">{{ $invoice->exists ? 'Belum diterbitkan' : 'Invoice baru' }}</span>
         </div>
     </div>
     <nav class="invoice-flow" aria-label="Langkah pembuatan invoice">
         <a href="#customer-section"><span>1</span><span><strong>Pelanggan</strong><small>Nama dan tanggal</small></span></a>
         <span class="invoice-flow-line" aria-hidden="true"></span>
-        <a href="#items-section"><span>2</span><span><strong>Tagihan</strong><small>Barang atau jasa</small></span></a>
+        <a href="#items-section"><span>2</span><span><strong>Rincian</strong><small>Barang atau jasa</small></span></a>
         <span class="invoice-flow-line" aria-hidden="true"></span>
         <a href="#invoice-review-panel" data-preview-step><span>3</span><span><strong>Periksa</strong><small>Preview dan simpan</small></span></a>
     </nav>
@@ -84,7 +93,7 @@
             @endif
         </section>
         <section class="panel form-panel" id="customer-section">
-            <div class="section-title"><span class="section-number">01</span><div><h2>Pelanggan dan tanggal</h2><p class="muted">Isi siapa yang menerima tagihan dan kapan invoice berlaku.</p></div></div>
+            <div class="section-title"><span class="section-number">01</span><div><h2>Pelanggan dan tanggal</h2><p class="muted">Isi siapa penerima invoice dan kapan invoice berlaku.</p></div></div>
             <div class="form-grid form-grid-three">
                 <div class="field-span-two"><label for="customer_name">Nama pelanggan atau perusahaan <span class="required">*</span></label><input id="customer_name" name="customer_name" type="text" maxlength="255" value="{{ old('customer_name', $customerSnapshot['name'] ?? $invoice->customer?->name) }}" autocomplete="organization" required></div>
                 <div><label for="customer_email">Email pelanggan</label><input id="customer_email" name="customer_email" type="email" maxlength="255" value="{{ old('customer_email', $customerSnapshot['email'] ?? $invoice->customer?->email) }}" autocomplete="email"></div>
@@ -92,11 +101,11 @@
                 <div class="field-span-two"><label for="customer_address">Alamat pelanggan</label><textarea id="customer_address" name="customer_address" rows="2" maxlength="2000" autocomplete="street-address">{{ old('customer_address', $customerSnapshot['address'] ?? $invoice->customer?->address) }}</textarea></div>
                 <div><label for="issued_at">Tanggal invoice <span class="required">*</span></label><input id="issued_at" name="issued_at" type="date" value="{{ old('issued_at', optional($invoice->issued_at)->format('Y-m-d')) }}" required></div>
                 <div><label for="due_at">Jatuh tempo</label><input id="due_at" name="due_at" type="date" value="{{ old('due_at', optional($invoice->due_at)->format('Y-m-d')) }}"><span class="field-help">Bawaan 14 hari; boleh dikosongkan.</span></div>
-                <div class="field-span-two"><label for="purchase_order_number">Referensi tambahan (opsional)</label><input id="purchase_order_number" name="purchase_order_number" type="text" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Ketik nomor kontrak atau keterangan lain"><span class="field-help">Isi sendiri jika diperlukan; tidak ada daftar pesanan atau pilihan otomatis.</span></div>
+                <div class="field-span-two"><label for="purchase_order_number">Referensi tambahan (opsional)</label><input id="purchase_order_number" name="purchase_order_number" type="text" maxlength="100" value="{{ old('purchase_order_number', $invoice->purchase_order_number) }}" placeholder="Ketik nomor kontrak atau keterangan lain"><span class="field-help">Ketik nomor kontrak atau keterangan lain jika diperlukan.</span></div>
             </div>
         </section>
         <section class="panel form-panel" id="items-section">
-            <div class="section-title"><span class="section-number">02</span><div><h2>Rincian tagihan</h2><p class="muted">Tambahkan barang atau jasa. Isi jumlah dan harga; total setiap baris dihitung otomatis.</p></div></div>
+            <div class="section-title"><span class="section-number">02</span><div><h2>Rincian barang atau jasa</h2><p class="muted">Tambahkan barang atau jasa. Isi jumlah dan harga; total setiap baris dihitung otomatis.</p></div></div>
             <div id="invoice-items" class="invoice-items">
                 @foreach ($itemRows as $index => $item)
                     <div class="item-row" data-item-row>
@@ -123,8 +132,8 @@
             <label for="payment_terms">Syarat pembayaran</label><textarea id="payment_terms" name="payment_terms" rows="2" maxlength="1000">{{ old('payment_terms', $invoice->payment_terms) }}</textarea>
             <label for="notes">Catatan</label><textarea id="notes" name="notes" rows="3" maxlength="2000">{{ old('notes', $invoice->notes) }}</textarea>
         </section>
-        <details class="panel form-panel template-picker-panel document-settings" @if ($errors->hasAny(['invoice_category', 'document_language', 'template'])) open @endif>
-            <summary><span><strong>Pengaturan dokumen</strong><small>Jenis invoice, bahasa, dan desain</small></span><span class="settings-chevron" aria-hidden="true">⌄</span></summary>
+        <details class="panel form-panel template-picker-panel document-settings" @if ($errors->hasAny(['invoice_category', 'template'])) open @endif>
+            <summary><span><strong>Pengaturan dokumen</strong><small>Jenis dan desain invoice</small></span><span class="settings-chevron" aria-hidden="true">⌄</span></summary>
             <div class="section-title"><div><h2>Sesuaikan dokumen</h2><p class="muted">Pilihan ini opsional. Pengaturan bawaan sudah siap digunakan.</p></div></div>
             <div class="document-settings-grid">
                 <div class="document-language-field">
@@ -135,14 +144,6 @@
                         @endforeach
                     </select>
                     <span class="field-help">Pilih Umum, Jasa, Barang, atau Proyek. Semua pilihan tetap berupa invoice komersial.</span>
-                </div>
-                <div class="document-language-field">
-                    <label for="document_language">Bahasa invoice</label>
-                    <select id="document_language" name="document_language" required>
-                        <option value="id" @selected($selectedDocumentLanguage === 'id')>Bahasa Indonesia</option>
-                        <option value="en" @selected($selectedDocumentLanguage === 'en')>English</option>
-                    </select>
-                    <span class="field-help">Bahasa yang digunakan pada pratinjau dan PDF.</span>
                 </div>
             </div>
             <fieldset class="template-picker">
@@ -170,7 +171,7 @@
     <aside id="invoice-preview-panel" class="panel live-preview-panel" role="tabpanel" aria-labelledby="editor-tab-preview">
         <div class="live-preview-toolbar" id="invoice-review-panel">
             <div><p class="eyebrow">PRATINJAU LANGSUNG</p><h2>Dokumen invoice</h2><p class="muted">Perubahan pada form akan tampil di sini.</p></div>
-            <span class="status status-draft">Pratinjau</span>
+            <span class="preview-format-badge"><span aria-hidden="true"></span>A4 · Live</span>
         </div>
         @unless ($company)
             <div class="alert alert-warning preview-profile-warning">
@@ -178,16 +179,10 @@
             </div>
         @endunless
         <article class="invoice-paper live-invoice-paper invoice-template-{{ $selectedTemplate }}" lang="{{ $selectedDocumentLanguage }}" data-template="{{ $selectedTemplate }}" aria-label="Pratinjau dokumen invoice">
-            <div class="invoice-topline"><span>CV NADIA KARYA MANDIRI</span><span id="preview-document-title">INVOICE KOMERSIAL</span></div>
             <header class="invoice-head">
-                <div class="seller-block">
-                    <img id="preview-company-logo" class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
-                    <h2 id="preview-company-name">{{ $company?->name ?: 'CV Nadia Karya Mandiri' }}</h2>
-                    <p id="preview-company-business-description" class="company-description">{{ $company?->business_description ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
-                    <p id="preview-company-address">{{ $company?->address ?: 'Alamat perusahaan' }}</p>
-                    <p id="preview-company-email" @if (! $company?->email) hidden @endif>{{ $company?->email }}</p>
-                    <p id="preview-company-phone" @if (! $company?->phone) hidden @endif>{{ $company?->phone }}</p>
-                    <p id="preview-company-website" @if (! $company?->website) hidden @endif>{{ $company?->website }}</p>
+                <div class="invoice-title-block">
+                    <span class="eyebrow">CV NADIA KARYA MANDIRI</span>
+                    <h2 id="preview-document-title">INVOICE KOMERSIAL</h2>
                 </div>
                 <div class="invoice-number-block">
                     <span id="preview-invoice-number-label" class="eyebrow">Nomor invoice</span>
@@ -198,12 +193,26 @@
                     <span class="muted" id="preview-due-wrap"><span id="preview-due-date-label">Jatuh tempo</span>: <span id="preview-due-at"></span></span>
                 </div>
             </header>
-            <section class="bill-to">
-                <span id="preview-billed-to-label" class="eyebrow">PENERIMA</span>
-                <h3 id="preview-customer-name">Nama pelanggan</h3>
-                <p id="preview-customer-address" hidden></p>
-                <p id="preview-customer-email" hidden></p>
-                <p id="preview-customer-phone" hidden></p>
+            <section class="invoice-parties">
+                <div class="invoice-party invoice-party-seller">
+                    <span id="preview-from-label" class="eyebrow">DARI</span>
+                    <img id="preview-company-logo" class="company-logo-screen" src="{{ $companyLogo }}" alt="Logo CV Nadia Karya Mandiri">
+                    <h3 id="preview-company-name">{{ $company?->name ?: 'CV Nadia Karya Mandiri' }}</h3>
+                    <p id="preview-company-business-description" class="company-description">{{ $company?->business_description ?: \App\Models\CompanyProfile::DEFAULT_BUSINESS_DESCRIPTION }}</p>
+                    <p id="preview-company-address">{{ $company?->address ?: 'Alamat perusahaan' }}</p>
+                    <p id="preview-company-email" @if (! $company?->email) hidden @endif>{{ $company?->email }}</p>
+                    <p id="preview-company-phone" @if (! $company?->phone) hidden @endif>{{ $company?->phone }}</p>
+                    <p id="preview-company-website" @if (! $company?->website) hidden @endif>{{ $company?->website }}</p>
+                    <p id="preview-company-tax-id" @if (! $company?->tax_id) hidden @endif>NPWP: {{ $company?->tax_id }}</p>
+                    <p id="preview-company-registration" @if (! $company?->business_registration_number) hidden @endif>NIB: {{ $company?->business_registration_number }}</p>
+                </div>
+                <div class="invoice-party bill-to">
+                    <span id="preview-billed-to-label" class="eyebrow">PENERIMA</span>
+                    <h3 id="preview-customer-name">Nama pelanggan</h3>
+                    <p id="preview-customer-address" hidden></p>
+                    <p id="preview-customer-email" hidden></p>
+                    <p id="preview-customer-phone" hidden></p>
+                </div>
             </section>
             <p id="preview-purchase-order-wrap" class="purchase-order-preview" hidden><span id="preview-purchase-order-label">Referensi</span>: <strong id="preview-purchase-order-number"></strong></p>
             <div class="invoice-lines">
@@ -218,7 +227,13 @@
             </div>
             <section class="invoice-notes">
                 <div id="preview-terms-wrap" hidden><h4 id="preview-terms-label">Syarat pembayaran</h4><p id="preview-terms"></p></div>
-                <div id="preview-payment-wrap" @if (! $company?->payment_instructions) hidden @endif><h4 id="preview-payment-label">Informasi pembayaran</h4><p id="preview-payment">{{ $company?->payment_instructions }}</p></div>
+                <div id="preview-payment-wrap" @if (! ($company?->bank_name || $company?->bank_account_number || $company?->bank_account_name || $company?->payment_instructions)) hidden @endif>
+                    <h4 id="preview-payment-label">Informasi pembayaran</h4>
+                    <p id="preview-bank-row" @if (! $company?->bank_name) hidden @endif><span id="preview-bank-label">Bank</span>: {{ $company?->bank_name }}</p>
+                    <p id="preview-account-row" @if (! $company?->bank_account_number) hidden @endif><span id="preview-account-number-label">Nomor rekening</span>: {{ $company?->bank_account_number }}</p>
+                    <p id="preview-account-name-row" @if (! $company?->bank_account_name) hidden @endif><span id="preview-account-name-label">Atas nama</span>: {{ $company?->bank_account_name }}</p>
+                    <p id="preview-payment" @if (! $company?->payment_instructions) hidden @endif>{{ $company?->payment_instructions }}</p>
+                </div>
                 <div id="preview-notes-wrap" hidden><h4 id="preview-notes-label">Catatan</h4><p id="preview-notes"></p></div>
             </section>
             <footer class="invoice-footer"><span id="preview-thank-you">Terima kasih atas kepercayaan Anda.</span><span>Pratinjau · NKM</span></footer>
@@ -286,6 +301,7 @@
                     '#preview-number-assigned': 'number_assigned_on_issue',
                     '#preview-issue-date-label': 'issue_date',
                     '#preview-due-date-label': 'due_date',
+                    '#preview-from-label': 'from',
                     '#preview-billed-to-label': 'billed_to',
                     '#preview-purchase-order-label': 'purchase_order',
                     '#preview-description-label': 'description',
@@ -298,6 +314,9 @@
                     '#preview-terms-label': 'payment_terms',
                     '#preview-payment-label': 'payment_information',
                     '#preview-notes-label': 'notes',
+                    '#preview-bank-label': 'bank',
+                    '#preview-account-number-label': 'account_number',
+                    '#preview-account-name-label': 'account_name',
                     '#preview-thank-you': 'thank_you',
                 };
                 Object.entries(previewLabels).forEach(([selector, key]) => {
@@ -333,9 +352,10 @@
                     appendCell(previewRow, format(amount), 'number-cell');
                     previewItems.appendChild(previewRow);
                 });
-                total.textContent = format(sum);
+                const invoiceTotal = sum;
+                total.textContent = format(invoiceTotal);
                 document.getElementById('preview-subtotal').textContent = format(sum);
-                document.getElementById('preview-total').textContent = format(sum);
+                document.getElementById('preview-total').textContent = format(invoiceTotal);
                 setText('#preview-issued-at', formatDate(document.getElementById('issued_at').value), '—');
 
                 const dueDate = document.getElementById('due_at').value;
@@ -350,6 +370,7 @@
                 setOptionalText('#preview-terms', document.getElementById('payment_terms').value, '#preview-terms-wrap');
                 setOptionalText('#preview-notes', document.getElementById('notes').value, '#preview-notes-wrap');
             };
+            document.getElementById('document_language').addEventListener('change', recalculate);
             document.getElementById('add-item').addEventListener('click', () => {
                 const index = Math.max(-1, ...Array.from(list.querySelectorAll('[name^="items["]'), (input) => {
                     const match = input.name.match(/^items\[(\d+)\]/);

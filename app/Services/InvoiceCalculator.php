@@ -6,7 +6,7 @@ class InvoiceCalculator
 {
     /**
      * @param  array<int, array{description: string, quantity: string|int|float, unit?: string|null, unit_price: int|string}>  $items
-     * @return array{subtotal: int, items: array<int, array{description: string, quantity: string|int|float, unit: string|null, unit_price: int, line_total: int, position: int}>}
+     * @return array{subtotal: int, total: int, items: array<int, array{description: string, quantity: string|int|float, unit: string|null, unit_price: int, line_total: int, position: int}>}
      */
     public function calculate(array $items): array
     {
@@ -31,6 +31,10 @@ class InvoiceCalculator
             ];
         }
 
-        return ['subtotal' => $subtotal, 'items' => $calculated];
+        return [
+            'subtotal' => $subtotal,
+            'total' => $subtotal,
+            'items' => $calculated,
+        ];
     }
 }
