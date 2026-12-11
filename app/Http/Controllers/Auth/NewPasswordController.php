@@ -34,7 +34,7 @@ class NewPasswordController extends Controller
         $user = User::query()->where('email', $validated['email'])->first();
 
         if (! $user?->is_active || ! $user->isAdmin()) {
-            return back()->withErrors(['email' => 'Tautan pemulihan tidak valid atau sudah kedaluwarsa.']);
+            return back()->withErrors(['email' => 'Tautan tidak valid atau sudah kedaluwarsa. Minta tautan pemulihan baru untuk melanjutkan.']);
         }
 
         $status = Password::reset($validated, function ($user, string $password): void {
@@ -49,6 +49,6 @@ class NewPasswordController extends Controller
 
         return $status === Password::PASSWORD_RESET
             ? redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui. Silakan masuk.')
-            : back()->withErrors(['email' => 'Tautan pemulihan tidak valid atau sudah kedaluwarsa.']);
+            : back()->withErrors(['email' => 'Tautan tidak valid atau sudah kedaluwarsa. Minta tautan pemulihan baru untuk melanjutkan.']);
     }
 }

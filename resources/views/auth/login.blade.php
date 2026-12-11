@@ -54,7 +54,7 @@
             <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button class="button button-primary button-wide" type="submit">Masuk</button>
         </form>
-        <a class="text-link" href="{{ route('password.request') }}">Lupa kata sandi?</a>
+        <p class="auth-recovery-link">Tidak bisa masuk? <a href="{{ route('password.request') }}">Pulihkan kata sandi</a></p>
         <p class="auth-note">Halaman ini hanya dapat dibuka oleh Admin NKM.</p>
     </section>
 </main>

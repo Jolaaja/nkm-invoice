@@ -4,7 +4,7 @@ Aplikasi invoice komersial mandiri untuk CV Nadia Karya Mandiri. Aplikasi ini ti
 
 ## Fitur
 
-- Login khusus Admin, pembatasan percobaan login, dan pemulihan kata sandi Admin melalui email.
+- Login khusus Admin, penggantian kata sandi dengan verifikasi kata sandi lama, pembatasan percobaan login, dan pemulihan kata sandi melalui email.
 - Admin mengelola profil penjual NKM dan seluruh invoice. Data pelanggan diketik langsung pada setiap invoice, bukan disimpan sebagai daftar pelanggan; data historis invoice tetap dipertahankan.
 - Akun Staf lama tidak dapat login; data akun dan invoice historis tetap disimpan.
 - Invoice yang belum diterbitkan dapat dilanjutkan dan diubah serta dipratinjau sebagai PDF privat. Saat diterbitkan, invoice mendapat nomor berurutan global dengan prefix dan panjang nomor yang dapat diatur di profil perusahaan.

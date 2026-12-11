@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CompanyProfileController;
 use App\Http\Controllers\Admin\InvoiceChangeReviewController;
+use App\Http\Controllers\Admin\PasswordController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -42,6 +43,8 @@ Route::middleware(['auth', 'active', 'admin'])->group(function (): void {
     Route::post('/invoices/{invoice}/change-requests', [InvoiceChangeRequestController::class, 'store'])->name('invoices.change-requests.store');
 
     Route::prefix('admin')->name('admin.')->group(function (): void {
+        Route::get('/password', [PasswordController::class, 'edit'])->name('password.edit');
+        Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
         Route::get('/company', [CompanyProfileController::class, 'edit'])->name('company.edit');
         Route::put('/company', [CompanyProfileController::class, 'update'])->name('company.update');
         Route::get('/change-requests', [InvoiceChangeReviewController::class, 'index'])->name('change-requests.index');

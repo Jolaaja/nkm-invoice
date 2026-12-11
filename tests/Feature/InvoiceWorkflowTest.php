@@ -197,12 +197,95 @@ class InvoiceWorkflowTest extends TestCase
     {
         Notification::fake();
         $user = $this->user();
+        $statusMessage = 'Jika email tersebut cocok dengan akun Admin yang aktif, tautan pemulihan telah dikirim. Periksa kotak masuk dan folder spam; tautan berlaku selama 60 menit. Demi keamanan, kami tidak mengungkap apakah alamat email terdaftar.';
 
         $this->post(route('password.email'), ['email' => $user->email])
-            ->assertSessionHas('status');
+            ->assertSessionHas('status', $statusMessage);
         Notification::assertSentTo($user, ResetPassword::class);
         $this->post(route('password.email'), ['email' => 'unknown@example.test'])
-            ->assertSessionHas('status');
+            ->assertSessionHas('status', $statusMessage);
+    }
+
+    public function test_password_recovery_pages_explain_the_steps_and_invalid_link_recovery(): void
+    {
+        $user = $this->user();
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Tidak bisa masuk?')
+            ->assertSee('Pulihkan kata sandi');
+
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('LANGKAH 1 DARI 2')
+            ->assertSee('Masukkan email akun Admin')
+            ->assertSee('Buka tautan dari email NKM');
+
+        $this->get(route('password.reset', ['token' => 'expired-token', 'email' => $user->email]))
+            ->assertOk()
+            ->assertSee('LANGKAH 2 DARI 2')
+            ->assertSee('Minimal 12 karakter.')
+            ->assertSee('Tautan kedaluwarsa? Minta tautan baru');
+
+        $this->post(route('password.update'), [
+            'token' => 'expired-token',
+            'email' => $user->email,
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
+        ])->assertSessionHasErrors([
+            'email' => 'Tautan tidak valid atau sudah kedaluwarsa. Minta tautan pemulihan baru untuk melanjutkan.',
+        ]);
+    }
+
+    public function test_admin_can_change_password_after_verifying_the_current_password(): void
+    {
+        $admin = $this->user();
+
+        $this->actingAs($admin)->get(route('admin.password.edit'))
+            ->assertOk()
+            ->assertSee('Ubah kata sandi')
+            ->assertSee('Kata sandi lama')
+            ->assertSee('tidak memerlukan email');
+
+        $this->put(route('admin.password.update'), [
+            'current_password' => 'wrongpassword',
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
+        ])->assertSessionHasErrors([
+            'current_password' => 'Kata sandi lama tidak sesuai.',
+        ]);
+        $this->assertAuthenticatedAs($admin);
+
+        $this->put(route('admin.password.update'), [
+            'current_password' => 'TestPassword123!',
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
+        ])->assertRedirect(route('admin.password.edit'))
+            ->assertSessionHas('status', 'Kata sandi berhasil diperbarui.');
+        $this->assertAuthenticatedAs($admin);
+
+        auth()->logout();
+        $this->post(route('login.store'), [
+            'email' => $admin->email,
+            'password' => 'TestPassword123!',
+        ])->assertSessionHasErrors('email');
+        $this->post(route('login.store'), [
+            'email' => $admin->email,
+            'password' => 'passphrasepanjang',
+        ])->assertRedirect(route('dashboard'));
+    }
+
+    public function test_only_admins_can_open_the_password_change_page(): void
+    {
+        $this->get(route('admin.password.edit'))->assertRedirect(route('login'));
+        $staff = $this->user('staff');
+
+        $this->actingAs($staff)->get(route('admin.password.edit'))->assertForbidden();
+        $this->put(route('admin.password.update'), [
+            'current_password' => 'TestPassword123!',
+            'password' => 'passphrasepanjang',
+            'password_confirmation' => 'passphrasepanjang',
+        ])->assertForbidden();
     }
 
     public function test_valid_password_reset_token_updates_credentials_and_allows_login(): void

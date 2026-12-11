@@ -28,7 +28,7 @@
         </nav>
         <div class="sidebar-account">
             <span class="account-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
-            <span class="account-details"><strong>{{ auth()->user()->name }}</strong><small>Admin NKM</small></span>
+            <span class="account-details"><strong>{{ auth()->user()->name }}</strong><small>Admin NKM</small><a class="account-password-link" href="{{ route('admin.password.edit') }}">Ubah kata sandi</a></span>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="logout-button" type="submit" aria-label="Keluar dari aplikasi" title="Keluar">↗</button></form>
         </div>
     </aside>

@@ -1258,3 +1258,21 @@ html[data-theme="dark"] .dashboard-activity-item:hover { background: #202c3a; co
     .dashboard-panel-heading { align-items: flex-start; }
     .dashboard-panel-heading .text-link { font-size: .7rem; }
 }
+.password-flow-steps { display: grid; gap: 9px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0 0 20px; padding: 0; }
+.password-flow-steps li { align-items: center; background: var(--wash); border: 1px solid var(--line); border-radius: 11px; display: flex; gap: 9px; min-width: 0; padding: 10px; }
+.password-flow-steps li.is-current { background: var(--mint); border-color: var(--focus); }
+.password-flow-number { align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 50%; color: var(--muted); display: inline-flex; flex: 0 0 28px; font-size: .75rem; font-weight: 800; height: 28px; justify-content: center; }
+.password-flow-steps li.is-current .password-flow-number,
+.password-flow-steps li.is-complete .password-flow-number { background: #176247; border-color: #176247; color: #fff; }
+.password-flow-steps li > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.password-flow-steps strong { color: var(--ink); font-size: .72rem; line-height: 1.3; }
+.password-flow-steps small { color: var(--muted); font-size: .64rem; line-height: 1.35; }
+.password-change-panel { max-width: 680px; }
+.auth-flow-links { display: grid; gap: 9px; margin-top: 17px; }
+.auth-flow-links .text-link { margin-top: 0; }
+.auth-recovery-link { color: var(--muted); font-size: .83rem; margin: 17px 0 0; }
+.auth-recovery-link a { font-weight: 750; }
+.account-password-link { color: var(--green); font-size: .67rem; font-weight: 700; }
+@media (max-width: 480px) {
+    .password-flow-steps { grid-template-columns: 1fr; }
+}

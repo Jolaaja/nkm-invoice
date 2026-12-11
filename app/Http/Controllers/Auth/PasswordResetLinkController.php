@@ -25,6 +25,9 @@ class PasswordResetLinkController extends Controller
             Password::sendResetLink(['email' => $validated['email']]);
         }
 
-        return back()->with('status', 'Jika akun aktif cocok dengan email tersebut, tautan pemulihan akan dikirim.');
+        return back()->with(
+            'status',
+            'Jika email tersebut cocok dengan akun Admin yang aktif, tautan pemulihan telah dikirim. Periksa kotak masuk dan folder spam; tautan berlaku selama 60 menit. Demi keamanan, kami tidak mengungkap apakah alamat email terdaftar.',
+        );
     }
 }
